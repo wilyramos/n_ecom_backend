@@ -2,7 +2,7 @@
 
 import { Schema, model, Document, Types } from 'mongoose';
 
-export type SectionType = 'featured_collections' | 'product_grid' | 'rich_text';
+export type SectionType = 'featured_collections' | 'product_grid' | 'rich_text' | 'image_gallery';
 
 export interface ISectionBlock {
     title?: string;
@@ -34,7 +34,7 @@ const SectionSchema = new Schema<ISection>({
     type: {
         type: String,
         required: true,
-        enum: ['featured_collections', 'product_grid', 'rich_text']
+        enum: ['featured_collections', 'product_grid', 'rich_text', 'image_gallery']
     },
     order: { type: Number, default: 0 },
     isActive: { type: Boolean, default: true },

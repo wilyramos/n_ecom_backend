@@ -41,22 +41,36 @@ export class SliderBannerService {
         }
     }
 
-    private validate(data: Partial<ISliderBanner>, isUpdate = false): void {
-        if (data.price?.current !== undefined && data.price?.compare !== undefined) {
-            if (data.price.compare <= data.price.current) {
-                throw new AppError('El precio de comparación debe ser mayor al precio actual', 400);
-            }
+    /** Quita espacios y convierte vacíos en undefined, para que "" no cuente como medio. */
+    private normalizeMedia(media?: Partial<ISliderBanner['media']> | null): ISliderBanner['media'] | undefined {
+        if (!media) return undefined;
+        const result: ISliderBanner['media'] = {};
+        const imageUrl = media.imageUrl?.trim();
+        const videoUrl = media.videoUrl?.trim();
+        if (imageUrl) result.imageUrl = imageUrl;
+        if (videoUrl) result.videoUrl = videoUrl;
+        return result;
+    }
+
+    /**
+     * Reglas del banner. `data` es el estado final (en actualización, ya fusionado con el existente).
+     * - Un banner muestra EXACTAMENTE un medio: imagen o video, nunca ambos ni ninguno.
+     * - La programación debe tener fin posterior al inicio.
+     */
+    private validate(data: Partial<ISliderBanner>): void {
+        const imageUrl = data.media?.imageUrl?.trim();
+        const videoUrl = data.media?.videoUrl?.trim();
+
+        if (imageUrl && videoUrl) {
+            throw new AppError('Sube una imagen o un video, no ambos', 400);
+        }
+        if (!imageUrl && !videoUrl) {
+            throw new AppError('El banner necesita una imagen o un video', 400);
         }
 
         if (data.schedule?.startsAt && data.schedule?.endsAt) {
             if (new Date(data.schedule.endsAt) <= new Date(data.schedule.startsAt)) {
                 throw new AppError('La fecha de fin debe ser posterior a la de inicio', 400);
-            }
-        }
-
-        if (!isUpdate && data.countdown?.endsAt) {
-            if (new Date(data.countdown.endsAt) <= new Date()) {
-                throw new AppError('La fecha del countdown debe ser futura', 400);
             }
         }
     }
@@ -130,7 +144,6 @@ export class SliderBannerService {
             filter.$or = [
                 { title: regex },
                 { subtitle: regex },
-                { description: regex },
             ];
         }
 
@@ -166,7 +179,8 @@ export class SliderBannerService {
     }
 
     async create(data: Partial<ISliderBanner>): Promise<ISliderBanner> {
-        this.validate(data, false);
+        data.media = this.normalizeMedia(data.media);
+        this.validate(data);
 
         if (data.order === undefined) {
             const last = await this.model
@@ -188,7 +202,15 @@ export class SliderBannerService {
         if (!existing) throw new AppError('Banner no encontrado', 404);
 
         const sanitized = this.sanitize(data as Record<string, any>);
-        this.validate({ ...existing, ...sanitized } as Partial<ISliderBanner>, true);
+        if (sanitized.media !== undefined) {
+            sanitized.media = this.normalizeMedia(sanitized.media);
+        }
+        // Si la petición no trae `media`, se valida el medio que ya tiene el banner.
+        this.validate({
+            ...existing,
+            ...sanitized,
+            media: sanitized.media ?? (existing.media as ISliderBanner['media']),
+        } as Partial<ISliderBanner>);
 
         const updated = await this.model
             .findByIdAndUpdate(id, { $set: sanitized }, { new: true, runValidators: true })

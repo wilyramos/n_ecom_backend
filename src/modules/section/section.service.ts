@@ -193,7 +193,7 @@ export class SectionService {
             if (type === 'product_grid' && !block.productId && !block.imageUrl) {
                 throw new AppError(`El bloque #${index + 1} de la cuadrícula requiere un ID de producto o una imagen por lo menos.`, 400);
             }
-            if (type === 'featured_collections' && !block.imageUrl) {
+            if ((type === 'featured_collections' || type === 'image_gallery') && !block.imageUrl) {
                 throw new AppError(`El bloque #${index + 1} de la grilla de imágenes requiere subir una miniatura válida.`, 400);
             }
         }

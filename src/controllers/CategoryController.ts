@@ -4,13 +4,23 @@ import Category from '../models/Category';
 import Product from '../models/Product';
 import { v4 as uuid } from 'uuid';
 import cloudinary from '../config/cloudinary';
+import { validateCategoryAttributes } from '../modules/product/product-variants';
 
 export class CategoryController {
     static async createCategory(req: Request, res: Response) {
         try {
             let { nombre, descripcion, parent, attributes, image, isActive } = req.body;
 
-            console.log("Attributes received:", attributes);
+            if (attributes !== undefined && !Array.isArray(attributes)) {
+                res.status(400).json({ message: "Los atributos deben enviarse como una lista" });
+                return;
+            }
+
+            const attributeErrors = validateCategoryAttributes(attributes ?? []);
+            if (attributeErrors.length > 0) {
+                res.status(400).json({ message: attributeErrors[0], errors: attributeErrors });
+                return;
+            }
 
             if (parent === "null" || parent === "" || parent === undefined) {
                 parent = null;
@@ -137,7 +147,18 @@ export class CategoryController {
             const { id } = req.params;
             let { nombre, descripcion, parent, attributes, image, isActive } = req.body;
 
-            console.log("Attributes received:", attributes.isVariant);
+            if (attributes !== undefined && !Array.isArray(attributes)) {
+                res.status(400).json({ message: "Los atributos deben enviarse como una lista" });
+                return;
+            }
+
+            if (attributes !== undefined) {
+                const attributeErrors = validateCategoryAttributes(attributes);
+                if (attributeErrors.length > 0) {
+                    res.status(400).json({ message: attributeErrors[0], errors: attributeErrors });
+                    return;
+                }
+            }
 
             if (parent === "null" || parent === "" || parent === undefined) {
                 parent = null;

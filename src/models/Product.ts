@@ -31,6 +31,8 @@ export interface IProduct extends Document {
     precioComparativo?: number;
     costo?: number;
     imagenes?: string[];
+    videos?: string[];
+    variantAxes?: string[];
     categoria: mongoose.Types.ObjectId | PopulatedDoc<ICategory>;
     brand?: mongoose.Types.ObjectId | PopulatedDoc<IBrand>;
     line?: mongoose.Types.ObjectId | PopulatedDoc<IProductLine>;
@@ -104,6 +106,8 @@ const productSchema = new Schema<IProduct>(
         precioComparativo: { type: Number, min: 0 },
         costo: { type: Number, min: 0, default: 0 },
         imagenes: { type: [String], default: [] },
+        videos: { type: [String], default: [] },
+        variantAxes: { type: [String], default: [] },
         categoria: { type: Types.ObjectId, ref: 'Category', required: true },
         brand: {
             type: Types.ObjectId,

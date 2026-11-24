@@ -44,6 +44,7 @@ import cuponRouter from './modules/cupon/cupon.routes'
 
 import setupSwagger from './config/swagger.config'
 import collectionRouter from './modules/collection/collection.router'
+import { mediaRouter } from './modules/media'
 
 dotenv.config()
 
@@ -97,6 +98,7 @@ app.use('/api/sections', sectionRouter)
 app.use('/api/advertisements', advertisementRouter)
 app.use('/api/attendance', attendanceRouter)
 app.use('/api/pages', pageRouter)
+app.use('/api/media', mediaRouter)
 
 // Routers Legacy
 app.use('/api/auth', authRouter)

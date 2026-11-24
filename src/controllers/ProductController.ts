@@ -1,11 +1,12 @@
 import { Request, Response } from 'express';
-import Category from '../models/Category';
+import Category, { type ICategory } from '../models/Category';
 import Product, { type IProduct, type IVariant } from '../models/Product';
 import formidable from 'formidable';
 // import cloudinary from 'cloudinary';
 import { v4 as uuid } from 'uuid';
 import cloudinary from '../config/cloudinary';
 import { generateUniqueSlug } from '../utils/slug';
+import { validateProductVariants } from '../modules/product/product-variants';
 import Brand from '../models/Brand';
 import { Types } from 'mongoose';
 import mongoose from 'mongoose';
@@ -16,7 +17,7 @@ import { getCategoryFamilyIds } from '../services/category.service';
 export class ProductController {
     static async createProduct(req: Request, res: Response) {
         try {
-            const { nombre, descripcion, precio, precioComparativo, costo, imagenes, categoria, stock, sku, barcode,
+            const { nombre, descripcion, precio, precioComparativo, costo, imagenes, videos, variantAxes, categoria, stock, sku, barcode,
                 esDestacado,
                 esNuevo,
                 isActive,
@@ -52,6 +53,11 @@ export class ProductController {
 
             if (imagenes && imagenes.length > 15) {
                 res.status(400).json({ message: 'No se pueden subir más de 15 imágenes' });
+                return;
+            }
+
+            if (videos && (!Array.isArray(videos) || videos.length > 5)) {
+                res.status(400).json({ message: 'Los videos deben ser una lista de máximo 5 elementos' });
                 return;
             }
 
@@ -107,40 +113,21 @@ export class ProductController {
 
             let preparedVariants: IVariant[] = [];
 
-            if (variants && Array.isArray(variants)) {
-                preparedVariants = variants.map(v => {
-                    if (!v.atributos || typeof v.atributos !== 'object') {
-                        throw new Error('Cada variante debe tener atributos válidos');
-                    }
-
-                    const nombreGenerado = v.nombre
-                        ? v.nombre
-                        : Object.keys(v.atributos)
-                            .sort()
-                            .map(key => `${v.atributos[key]}`)
-                            .join(' / ');
-
-                    return {
-                        nombre: nombreGenerado,
-                        precio: v.precio ? Number(v.precio) : undefined,
-                        precioComparativo: v.precioComparativo ? Number(v.precioComparativo) : undefined,
-                        stock: v.stock ? Number(v.stock) : 0,
-                        sku: v.sku,
-                        barcode: v.barcode,
-                        imagenes: v.imagenes ?? [],
-                        atributos: v.atributos
-                    };
-                });
-
-                const seen = new Set();
-                for (const v of preparedVariants) {
-                    const key = JSON.stringify(v.atributos);
-                    if (seen.has(key)) {
-                        res.status(400).json({ message: 'Variantes duplicadas detectadas' });
-                        return;
-                    }
-                    seen.add(key);
+            if (variants !== undefined && variants !== null) {
+                if (!Array.isArray(variants)) {
+                    res.status(400).json({ message: 'Las variantes deben enviarse como una lista' });
+                    return;
                 }
+
+                const result = await validateProductVariants(selectedCategory.attributes ?? [], variants, {
+                    categoryName: selectedCategory.nombre,
+                    variantAxes: Array.isArray(variantAxes) ? variantAxes : [],
+                });
+                if (result.errors.length > 0) {
+                    res.status(400).json({ message: result.errors[0], errors: result.errors });
+                    return;
+                }
+                preparedVariants = result.variants as unknown as IVariant[];
             }
 
             const totalStockFromVariants =
@@ -156,6 +143,8 @@ export class ProductController {
                 precioComparativo: precioComparativo ? Number(precioComparativo) : undefined,
                 costo,
                 imagenes,
+                videos: Array.isArray(videos) ? videos : [],
+                variantAxes: Array.isArray(variantAxes) ? variantAxes : [],
                 categoria,
                 stock: totalStockFromVariants,
                 sku,
@@ -743,6 +732,8 @@ export class ProductController {
                 precioComparativo,
                 costo,
                 imagenes,
+                videos,
+                variantAxes,
                 categoria,
                 stock,
                 sku,
@@ -785,68 +776,68 @@ export class ProductController {
                 return;
             }
 
+            let categoryChanged = false;
+            if (categoria && String(categoria) !== String(existingProduct.categoria)) {
+                categoryChanged = true;
+            }
+
+            let effectiveCategory: ICategory | null = null;
             if (categoria) {
-                const categoryExists = await Category.findById(categoria);
-                if (!categoryExists) {
+                effectiveCategory = await Category.findById(categoria);
+                if (!effectiveCategory) {
                     res.status(400).json({ message: 'La categoría especificada no existe' });
                     return;
                 }
                 existingProduct.categoria = categoria;
+            } else {
+                effectiveCategory = await Category.findById(existingProduct.categoria);
             }
 
             const dias = diasEnvio ? Number(diasEnvio) : existingProduct.diasEnvio;
 
-            if (Array.isArray(variants) && variants.length > 0) {
-                const preparedVariants = variants.map(v => {
-                    if (!v.atributos || typeof v.atributos !== 'object')
-                        throw new Error('Cada variante debe tener atributos válidos');
+            // Solo se tocan las variantes si el cliente las envía, o si cambió la categoría
+            // y el producto ya tiene variantes (hay que revalidarlas contra la nueva categoría).
+            const variantsProvided = Array.isArray(variants);
+            const axesProvided = Array.isArray(variantAxes);
+            const mustRevalidateExisting = categoryChanged && (existingProduct.variants?.length ?? 0) > 0;
+            const axesToUse: string[] = axesProvided
+                ? (variantAxes as string[])
+                : (existingProduct.variantAxes ?? []);
 
-                    const nombreGenerado =
-                        v.nombre ||
-                        Object.keys(v.atributos)
-                            .sort()
-                            .map(key => `${v.atributos[key]}`)
-                            .join(' / ');
-
-                    let precioComparativoFinal =
-                        v.precioComparativo != null ? Number(v.precioComparativo) : undefined;
-
-                    if (
-                        precioComparativoFinal !== undefined &&
-                        (precioComparativoFinal <= 0 ||
-                            (v.precio != null &&
-                                precioComparativoFinal < Number(v.precio)))
-                    ) {
-                        precioComparativoFinal = undefined;
-                    }
-
-                    return {
-                        nombre: nombreGenerado,
-                        precio: v.precio != null ? Number(v.precio) : undefined,
-                        precioComparativo: precioComparativoFinal,
-                        stock: v.stock != null ? Number(v.stock) : 0,
+            if (variantsProvided || mustRevalidateExisting || axesProvided) {
+                const incoming = variantsProvided
+                    ? (variants as any[])
+                    : (existingProduct.variants ?? []).map((v: any) => ({
+                        _id: String(v._id),
+                        nombre: v.nombre,
+                        precio: v.precio,
+                        precioComparativo: v.precioComparativo,
+                        stock: v.stock,
                         sku: v.sku,
                         barcode: v.barcode,
-                        imagenes: v.imagenes ?? [],
-                        atributos: v.atributos
-                    };
+                        imagenes: v.imagenes,
+                        atributos: Object.fromEntries(v.atributos ?? []),
+                    }));
+
+                const result = await validateProductVariants(effectiveCategory?.attributes ?? [], incoming, {
+                    productId,
+                    existingVariants: existingProduct.variants ?? [],
+                    categoryName: effectiveCategory?.nombre,
+                    variantAxes: axesToUse,
                 });
 
-                const seen = new Set();
-                for (const v of preparedVariants) {
-                    const key = JSON.stringify(v.atributos);
-                    if (seen.has(key)) {
-                        res.status(400).json({ message: 'Variantes duplicadas detectadas' });
-                        return;
-                    }
-                    seen.add(key);
+                if (result.errors.length > 0) {
+                    res.status(400).json({ message: result.errors[0], errors: result.errors });
+                    return;
                 }
 
-                existingProduct.variants = preparedVariants;
-                existingProduct.stock = preparedVariants.reduce((sum, v) => sum + (v.stock || 0), 0);
-            } else {
-                existingProduct.variants = [];
-                if (stock != null) existingProduct.stock = Number(stock);
+                existingProduct.variants = result.variants as unknown as IVariant[];
+                existingProduct.stock = result.variants.length > 0
+                    ? result.variants.reduce((sum, v) => sum + (v.stock || 0), 0)
+                    : (stock != null ? Number(stock) : existingProduct.stock);
+            } else if (stock != null) {
+                // Producto sin variantes: el stock viene del formulario.
+                existingProduct.stock = Number(stock);
             }
 
             if (nombre && nombre !== existingProduct.nombre) {
@@ -870,6 +861,16 @@ export class ProductController {
 
             if (costo != null) existingProduct.costo = Number(costo);
             if (imagenes) existingProduct.imagenes = imagenes;
+            if (Array.isArray(videos)) {
+                if (videos.length > 5) {
+                    res.status(400).json({ message: 'Máximo 5 videos por producto' });
+                    return;
+                }
+                existingProduct.videos = videos;
+            }
+            if (axesProvided) {
+                existingProduct.variantAxes = (variantAxes as string[]).filter(Boolean);
+            }
             if (sku) existingProduct.sku = sku;
             if (barcode) existingProduct.barcode = barcode;
             if (brand) existingProduct.brand = brand;

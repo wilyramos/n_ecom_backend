@@ -45,6 +45,8 @@ export interface IProduct extends Document {
     atributos?: Record<string, string>;
     especificaciones?: ISpecification[];
     diasEnvio?: number;
+    mostrarGarantia?: boolean;
+    textoGarantia?: string;
     fechaDisponibilidad?: Date; // TODO: falta en el frontend, agregar a forms y validaciones
     variants?: IVariant[];
     isFrontPage?: boolean;
@@ -133,6 +135,9 @@ const productSchema = new Schema<IProduct>(
         especificaciones: { type: [specificationSchema], default: [] },
 
         diasEnvio: { type: Number, min: 0, default: 1 },
+        // Tarjeta de garantía en la ficha del producto
+        mostrarGarantia: { type: Boolean, default: true },
+        textoGarantia: { type: String, trim: true, maxlength: 120, default: '1 año de garantía Apple' },
         fechaDisponibilidad: { type: Date },
 
         variants: { type: [variantSchema], default: [] },

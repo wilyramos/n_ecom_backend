@@ -25,6 +25,8 @@ export class ProductController {
                 especificaciones,
                 brand,
                 diasEnvio,
+                mostrarGarantia,
+                textoGarantia,
                 variants,
                 isFrontPage,
                 line,
@@ -156,6 +158,10 @@ export class ProductController {
                 especificaciones,
                 brand,
                 diasEnvio: dias,
+                mostrarGarantia: mostrarGarantia ?? true,
+                textoGarantia: typeof textoGarantia === 'string' && textoGarantia.trim()
+                    ? textoGarantia.trim()
+                    : undefined,
                 variants: preparedVariants,
                 isFrontPage,
                 line,
@@ -745,6 +751,8 @@ export class ProductController {
                 especificaciones,
                 brand,
                 diasEnvio,
+                mostrarGarantia,
+                textoGarantia,
                 variants,
                 isFrontPage,
                 line,
@@ -878,6 +886,10 @@ export class ProductController {
             if (especificaciones) existingProduct.especificaciones = especificaciones;
 
             existingProduct.diasEnvio = dias;
+            if (typeof mostrarGarantia === 'boolean') existingProduct.mostrarGarantia = mostrarGarantia;
+            if (typeof textoGarantia === 'string') {
+                existingProduct.textoGarantia = textoGarantia.trim() || undefined;
+            }
             existingProduct.esDestacado = esDestacado ?? existingProduct.esDestacado;
             existingProduct.esNuevo = esNuevo ?? existingProduct.esNuevo;
             existingProduct.isActive = isActive ?? existingProduct.isActive;

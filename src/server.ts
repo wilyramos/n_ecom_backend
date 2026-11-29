@@ -41,6 +41,7 @@ import ticketRouter from './modules/ticket/ticket.routes'
 import reportsRouterV3 from './modules/reports/reports.routes'
 import seoRouter from './modules/seo/seo.routes'
 import cuponRouter from './modules/cupon/cupon.routes'
+import configuracionRouter from './modules/configuracion/configuracion.routes'
 
 import setupSwagger from './config/swagger.config'
 import collectionRouter from './modules/collection/collection.router'
@@ -84,6 +85,7 @@ app.use(
 app.use('/api/tickets', ticketRouter)
 app.use('/api/seo', seoRouter)
 app.use('/api/cupones', cuponRouter)
+app.use('/api/configuracion', configuracionRouter)
 app.use('/api/reports/v3', reportsRouterV3)
 
 // Version 2.0: Refactor to use controllers and services for products and sales

@@ -19,8 +19,8 @@ import { AppError } from '../../utils/AppError';
 import Product from '../../models/Product';
 import { cuponService } from '../cupon/cupon.service';
 import { verificarPreciosContraBD } from './pedido-precios';
+import { configuracionService } from '../configuracion/configuracion.service';
 
-const MP_SURCHARGE_RATE = 0.12;
 // Descuento fijo por unidad de iPhone al pagar en efectivo/transferencia
 const CASH_DISCOUNT_IPHONE = 100;
 const CASH_PROVIDER = 'efectivo';
@@ -119,13 +119,16 @@ export class PedidoService {
     shippingCost: number,
     provider: string,
     descuentoEfectivo = 0,
-    descuentoCupon = 0
+    descuentoCupon = 0,
+    mpRecargoPorcentaje = 0
   ) {
     const montoTotalItems = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
     // El recargo de la pasarela se calcula sobre lo que realmente se cobra por productos (con cupón)
     const baseProductos = montoTotalItems - descuentoCupon;
     const recargoFinanciero =
-      provider === 'mercadopago' ? Number((baseProductos * MP_SURCHARGE_RATE).toFixed(2)) : 0;
+      provider === 'mercadopago'
+        ? Number((baseProductos * (mpRecargoPorcentaje / 100)).toFixed(2))
+        : 0;
 
     const totalPrice =
       baseProductos - descuentoEfectivo + shippingCost + recargoFinanciero;
@@ -245,12 +248,21 @@ export class PedidoService {
       : null;
     const descuentoCupon = cupon?.descuento ?? 0;
 
+    // Recargo de Mercado Pago configurable desde el panel admin (solo se usa si el pago es con MP)
+    let mpRecargoPorcentaje = 0;
+    if (data.payment.provider.toLowerCase() === 'mercadopago') {
+      // Mercado Pago debe estar habilitado en el admin y con credenciales; no se confía solo en el cliente
+      await configuracionService.asegurarMercadoPagoDisponible();
+      mpRecargoPorcentaje = await configuracionService.obtenerRecargoMP();
+    }
+
     const { subtotal, igv, shippingCost, recargoFinanciero, totalPrice } = this.calcularTotales(
       data.items,
       data.shippingCost,
       data.payment.provider,
       descuentoEfectivo,
-      descuentoCupon
+      descuentoCupon,
+      mpRecargoPorcentaje
     );
 
     // Cupón + descuento de efectivo no pueden dejar el pedido en S/ 0 o negativo

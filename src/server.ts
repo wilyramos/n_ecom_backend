@@ -10,7 +10,6 @@ import productRouter from './routes/productRouter'
 import categoryRouter from './routes/categoryRouter'
 import cartRouter from './routes/cartRouter'
 import orderRouter from './routes/orderRouter'
-import checkoutRouter from './routes/checkoutRouter'
 import saleRouter from './routes/saleRouter'
 import userRouter from './routes/userRouter'
 import purchaseRouter from './routes/purchaseRouter'
@@ -110,7 +109,6 @@ app.use('/api/brands', brandRouter)
 app.use('/api/products', productRouter)
 app.use('/api/cart', cartRouter)
 app.use('/api/orders', orderRouter)
-app.use('/api/checkout', checkoutRouter)
 app.use('/api/sales', saleRouter)
 app.use('/api/lines', lineRouter)
 app.use('/api/purchases', purchaseRouter)

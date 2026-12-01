@@ -146,7 +146,11 @@ export class PedidoService {
     };
   }
 
-  async dispararCorreosConfirmacion(pedido: IPedido): Promise<void> {
+  async dispararCorreosConfirmacion(
+    pedido: IPedido,
+    opciones: { notificarAdmins?: boolean } = {}
+  ): Promise<void> {
+    const { notificarAdmins = true } = opciones;
     try {
       const fullAddress =
         pedido.deliveryMethod === 'pickup'
@@ -173,7 +177,7 @@ export class PedidoService {
           shippingMethod: fullAddress,
           items: itemsPayload,
         }),
-        OrderEmail.notifyAdminsOnNewOrder(pedido),
+        ...(notificarAdmins ? [OrderEmail.notifyAdminsOnNewOrder(pedido)] : []),
       ]);
     } catch (error) {
       console.error(`⚠️ [PedidoService] Fallo enviando correos de orden #${pedido.codigoPedido || pedido.orderNumber}:`, error);
@@ -223,7 +227,9 @@ export class PedidoService {
     await pedido.save();
     await InventoryService.descontarStockItems(pedido.items);
 
-    this.dispararCorreosConfirmacion(pedido).catch((err) =>
+    // En efectivo los admins ya fueron avisados al crear el pedido: no duplicar el aviso
+    const esEfectivoPago = pedido.payment.provider.toLowerCase() === CASH_PROVIDER;
+    this.dispararCorreosConfirmacion(pedido, { notificarAdmins: !esEfectivoPago }).catch((err) =>
       console.error('Error background correo confirmación:', err)
     );
   }
@@ -347,6 +353,13 @@ export class PedidoService {
         await Pedido.deleteOne({ _id: nuevoPedido._id });
         throw error;
       }
+    }
+
+    // Pago en efectivo: avisar a los administradores de inmediato para coordinar el cobro
+    if (esEfectivo) {
+      OrderEmail.notifyAdminsOnNewOrder(nuevoPedido, { pagoPendiente: true }).catch((err) =>
+        console.error('⚠️ [PedidoService] Error notificando admins por pedido en efectivo:', err)
+      );
     }
 
     if (userId) {

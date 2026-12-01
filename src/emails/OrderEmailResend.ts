@@ -33,6 +33,8 @@ export interface IAdminNotificationParams {
   totalPrice: number;
   shippingAddress: string;
   items?: IEmailItem[];
+  /** true cuando el cliente eligió pagar en efectivo y el pago aún no está confirmado */
+  pagoPendiente?: boolean;
 }
 
 export class OrderEmail {
@@ -151,6 +153,7 @@ export class OrderEmail {
     totalPrice,
     shippingAddress,
     items = [],
+    pagoPendiente = false,
   }: IAdminNotificationParams) {
     if (!adminEmails || adminEmails.length === 0) return { success: false };
 
@@ -177,11 +180,13 @@ export class OrderEmail {
         .join("");
 
       const emailContent = baseEmailTemplate({
-        title: "🚨 ¡Nuevo Pedido Confirmado!",
+        title: pagoPendiente ? "🛎️ ¡Nuevo Pedido en Efectivo!" : "🚨 ¡Nuevo Pedido Confirmado!",
         content: `
           <div style="color:#171411; line-height:1.6;">
             <p style="font-size:15px; font-weight:600; color:#0a0a0a; text-align: center; margin-bottom: 25px;">
-              Se ha confirmado una nueva orden en la tienda.
+              ${pagoPendiente
+                ? "Se ha registrado una nueva orden con pago en efectivo. El pago aún está pendiente: coordina el cobro con el cliente."
+                : "Se ha confirmado una nueva orden en la tienda."}
             </p>
 
             <div style="border: 1px solid #e4e4e7; padding:16px 20px; border-radius:8px; margin:20px 0; background-color:#fafafa;">
@@ -191,6 +196,9 @@ export class OrderEmail {
               <p style="margin:4px 0; font-size:13.5px;"><strong style="color: #71717a; width: 90px; display: inline-block;">Teléfono:</strong> <span style="color: #171411;">${customerPhone || "No registrado"}</span></p>
               <p style="margin:4px 0; font-size:13.5px;"><strong style="color: #71717a; width: 90px; display: inline-block;">Documento:</strong> <span style="color: #171411;">${customerDocument || "No especificado"}</span></p>
               <p style="margin:4px 0; font-size:13.5px;"><strong style="color: #71717a; width: 90px; display: inline-block;">Entrega:</strong> <span style="color: #171411;">${shippingAddress}</span></p>
+              ${pagoPendiente
+                ? `<p style="margin:4px 0; font-size:13.5px;"><strong style="color: #71717a; width: 90px; display: inline-block;">Pago:</strong> <span style="color: #b45309; font-weight: 600;">Efectivo (pendiente de confirmar)</span></p>`
+                : ""}
             </div>
 
             <h3 style="margin-top:25px; margin-bottom: 12px; font-size:14px; font-weight:600; color: #0a0a0a;">Artículos de la Orden #${orderId}</h3>
@@ -223,7 +231,7 @@ export class OrderEmail {
       await resend.emails.send({
         from: FROM_EMAIL,
         to: adminEmails,
-        subject: `[NUEVA ORDEN] #${orderId} - S/. ${totalPrice.toFixed(2)} (${customerName})`,
+        subject: `[NUEVA ORDEN${pagoPendiente ? " - EFECTIVO PENDIENTE" : ""}] #${orderId} - S/. ${totalPrice.toFixed(2)} (${customerName})`,
         html: emailContent,
       });
 
@@ -237,7 +245,10 @@ export class OrderEmail {
   /**
    * Consulta los usuarios activos con rol 'administrador' y dispara la notificación.
    */
-  static async notifyAdminsOnNewOrder(pedido: IPedido): Promise<void> {
+  static async notifyAdminsOnNewOrder(
+    pedido: IPedido,
+    opciones: { pagoPendiente?: boolean } = {}
+  ): Promise<void> {
     try {
       const adminUsers: Pick<IUser, 'email'>[] = await User.find(
         { rol: 'administrador', isActive: { $ne: false } },
@@ -270,6 +281,7 @@ export class OrderEmail {
         orderId: pedido.codigoPedido || pedido.orderNumber,
         totalPrice: pedido.totalPrice,
         shippingAddress: fullAddress,
+        pagoPendiente: opciones.pagoPendiente,
         items: pedido.items.map((it) => ({
           nombre: it.nombre,
           quantity: it.quantity,

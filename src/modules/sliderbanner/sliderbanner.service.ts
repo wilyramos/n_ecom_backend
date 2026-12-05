@@ -3,30 +3,8 @@
 import { FilterQuery, Types } from 'mongoose';
 import SliderBanner, { ISliderBanner } from './sliderbanner.model';
 import { AppError } from '../../utils/AppError';
-
-// ─── TYPES ────────────────────────────────────────────────────────────────────
-
-export interface GetAllAdminDto {
-    page?: number;
-    limit?: number;
-    isActive?: boolean;
-    search?: string;
-}
-
-export interface ReorderItemDto {
-    id: string;
-    order: number;
-}
-
-export interface PaginatedResult<T> {
-    data: T[];
-    meta: {
-        total: number;
-        page: number;
-        limit: number;
-        pages: number;
-    };
-}
+import { buildPagination } from '../../utils/pagination';
+import { GetAllAdminDto, IRespuestaBannersPaginados, ReorderItemDto } from './sliderbanner.interfaces';
 
 // ─── SERVICE ──────────────────────────────────────────────────────────────────
 
@@ -132,7 +110,7 @@ export class SliderBannerService {
 
     // ── ADMIN ─────────────────────────────────────────────────────────────────
 
-    async getAllForAdmin(dto: GetAllAdminDto = {}): Promise<PaginatedResult<ISliderBanner>> {
+    async getAllForAdmin(dto: GetAllAdminDto = {}): Promise<IRespuestaBannersPaginados> {
         const { page = 1, limit = 10, isActive, search } = dto;
 
         const filter: FilterQuery<ISliderBanner> = {};
@@ -158,13 +136,17 @@ export class SliderBannerService {
             this.model.countDocuments(filter),
         ]);
 
+        const pagination = buildPagination(total, page, limit);
+
         return {
             data: data as unknown as ISliderBanner[],
+            pagination,
+            // Formato anterior (compatibilidad)
             meta: {
                 total,
                 page,
                 limit,
-                pages: Math.ceil(total / limit),
+                pages: pagination.totalPages,
             },
         };
     }

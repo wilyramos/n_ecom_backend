@@ -1,6 +1,8 @@
 import { UpdateQuery } from 'mongoose';
 import { Advertisement, IAdvertisement } from './advertisement.model';
 import { AppError } from '../../utils/AppError';
+import { buildPagination } from '../../utils/pagination';
+import { IRespuestaAvisosPaginados } from './advertisement.interfaces';
 
 export class AdvertisementService {
     /**
@@ -36,10 +38,7 @@ export class AdvertisementService {
     /**
      * Obtiene el listado completo y paginado de avisos para el Panel Administrativo.
      */
-    async getAllAds(page: number = 1, limit: number = 10): Promise<{
-        data: IAdvertisement[];
-        meta: { total: number; page: number; pages: number; limit: number }
-    }> {
+    async getAllAds(page: number = 1, limit: number = 10): Promise<IRespuestaAvisosPaginados> {
         const skip = (page - 1) * limit;
 
         // Ejecuciones paralelas estructuradas mediante buffers nativos de Node
@@ -52,11 +51,13 @@ export class AdvertisementService {
             Advertisement.countDocuments()
         ]);
 
-        const pages = Math.ceil(total / limit);
+        const pagination = buildPagination(total, page, limit);
 
         return {
             data: data as IAdvertisement[],
-            meta: { total, page, pages, limit }
+            pagination,
+            // Formato anterior (compatibilidad)
+            meta: { total, page, pages: pagination.totalPages, limit }
         };
     }
 

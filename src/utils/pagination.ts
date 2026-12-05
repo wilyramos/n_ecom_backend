@@ -25,3 +25,14 @@ export function buildPagination(total: number, page: number, limit: number): IPa
         totalPages: Math.ceil(total / limit),
     };
 }
+
+/**
+ * Formato anterior `meta` (advertisements, sections, pages, sliders, attendance).
+ * Se mantiene por compatibilidad junto a `pagination` hasta migrar a todos sus consumidores.
+ */
+export interface ILegacyPaginationMeta {
+    total: number;
+    page: number;
+    limit: number;
+    pages: number;
+}

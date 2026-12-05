@@ -4,6 +4,8 @@ import { UpdateQuery, Types } from 'mongoose';
 import slugify from 'slugify';
 import { Section, ISection, ISectionBlock } from './section.model';
 import { AppError } from '../../utils/AppError';
+import { buildPagination } from '../../utils/pagination';
+import { IRespuestaSeccionesPaginadas } from './section.interfaces';
 
 export class SectionService {
     /**
@@ -22,10 +24,7 @@ export class SectionService {
     /**
      * Obtiene el listado completo y paginado de secciones para el CMS administrativo.
      */
-    async getAllSections(page: number = 1, limit: number = 10): Promise<{
-        data: ISection[];
-        meta: { total: number; page: number; pages: number; limit: number }
-    }> {
+    async getAllSections(page: number = 1, limit: number = 10): Promise<IRespuestaSeccionesPaginadas> {
         const skip = (page - 1) * limit;
 
         const [data, total] = await Promise.all([
@@ -41,11 +40,13 @@ export class SectionService {
             Section.countDocuments()
         ]);
 
-        const pages = Math.ceil(total / limit);
+        const pagination = buildPagination(total, page, limit);
 
         return {
             data: data as ISection[],
-            meta: { total, page, pages, limit }
+            pagination,
+            // Formato anterior (compatibilidad)
+            meta: { total, page, pages: pagination.totalPages, limit }
         };
     }
 

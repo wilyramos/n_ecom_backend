@@ -1,8 +1,8 @@
-import { UpdateQuery } from 'mongoose';
+import { FilterQuery, UpdateQuery } from 'mongoose';
 import { Advertisement, IAdvertisement } from './advertisement.model';
 import { AppError } from '../../utils/AppError';
 import { buildPagination } from '../../utils/pagination';
-import { IRespuestaAvisosPaginados } from './advertisement.interfaces';
+import { IAvisosFiltrosAdmin, IRespuestaAvisosPaginados } from './advertisement.interfaces';
 
 export class AdvertisementService {
     /**
@@ -38,17 +38,24 @@ export class AdvertisementService {
     /**
      * Obtiene el listado completo y paginado de avisos para el Panel Administrativo.
      */
-    async getAllAds(page: number = 1, limit: number = 10): Promise<IRespuestaAvisosPaginados> {
+    async getAllAds(
+        page: number = 1,
+        limit: number = 10,
+        filters: IAvisosFiltrosAdmin = {}
+    ): Promise<IRespuestaAvisosPaginados> {
         const skip = (page - 1) * limit;
+        const query: FilterQuery<IAdvertisement> = {};
+        if (filters.layout) query.layout = filters.layout;
+        if (typeof filters.isActive === 'boolean') query.isActive = filters.isActive;
 
         // Ejecuciones paralelas estructuradas mediante buffers nativos de Node
         const [data, total] = await Promise.all([
-            Advertisement.find()
+            Advertisement.find(query)
                 .sort({ createdAt: -1 })
                 .skip(skip)
                 .limit(limit)
                 .lean(),
-            Advertisement.countDocuments()
+            Advertisement.countDocuments(query)
         ]);
 
         const pagination = buildPagination(total, page, limit);

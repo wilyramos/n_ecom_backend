@@ -3,6 +3,8 @@
 import { Request, Response } from 'express';
 import { SectionService } from './section.service';
 import { AppError } from '../../utils/AppError';
+import { parseBooleanQuery, parseEnumQuery } from '../../utils/query';
+import { SECTION_TYPES } from './section.interfaces';
 
 const sectionService = new SectionService();
 
@@ -42,7 +44,10 @@ export class SectionController {
             const page = parseInt(req.query.page as string, 10) || 1;
             const limit = parseInt(req.query.limit as string, 10) || 10;
 
-            const result = await sectionService.getAllSections(page, limit);
+            const result = await sectionService.getAllSections(page, limit, {
+                type: parseEnumQuery(req.query.type, SECTION_TYPES),
+                isActive: parseBooleanQuery(req.query.isActive),
+            });
 
             res.status(200).json({
                 ok: true,

@@ -1,6 +1,6 @@
 //File: backend/src/modules/page/page.service.ts
 
-import { UpdateQuery } from 'mongoose';
+import { FilterQuery, UpdateQuery } from 'mongoose';
 import { Page, IPage } from './page.model';
 import { AppError } from '../../utils/AppError';
 import { buildPagination } from '../../utils/pagination';
@@ -35,16 +35,22 @@ export class PageService {
     /**
      * Obtiene todas las páginas de manera paginada para el Panel de Administración.
      */
-    async getAllPages(page: number = 1, limit: number = 10): Promise<IRespuestaPaginasPaginadas> {
+    async getAllPages(
+        page: number = 1,
+        limit: number = 10,
+        filters: { isActive?: boolean } = {}
+    ): Promise<IRespuestaPaginasPaginadas> {
         const skip = (page - 1) * limit;
+        const query: FilterQuery<IPage> = {};
+        if (typeof filters.isActive === 'boolean') query.isActive = filters.isActive;
 
         const [data, total] = await Promise.all([
-            Page.find()
+            Page.find(query)
                 .sort({ createdAt: -1 })
                 .skip(skip)
                 .limit(limit)
                 .lean(),
-            Page.countDocuments()
+            Page.countDocuments(query)
         ]);
 
         const pagination = buildPagination(total, page, limit);

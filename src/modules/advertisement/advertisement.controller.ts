@@ -1,6 +1,8 @@
 import { Request, Response } from 'express';
 import { AdvertisementService } from './advertisement.service';
 import { AppError } from '../../utils/AppError';
+import { parseBooleanQuery, parseEnumQuery } from '../../utils/query';
+import { AD_LAYOUTS } from './advertisement.interfaces';
 
 const adService = new AdvertisementService();
 
@@ -41,7 +43,10 @@ export class AdvertisementController {
             const page = parseInt(req.query.page as string, 10) || 1;
             const limit = parseInt(req.query.limit as string, 10) || 10;
 
-            const result = await adService.getAllAds(page, limit);
+            const result = await adService.getAllAds(page, limit, {
+                layout: parseEnumQuery(req.query.layout, AD_LAYOUTS),
+                isActive: parseBooleanQuery(req.query.isActive),
+            });
 
             res.status(200).json({
                 ok: true,

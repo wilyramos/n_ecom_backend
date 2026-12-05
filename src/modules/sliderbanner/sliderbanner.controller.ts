@@ -1,5 +1,7 @@
 import { RequestHandler } from 'express';
 import { SliderBannerService, sliderBannerService } from './sliderbanner.service';
+import { SLIDER_LAYOUTS } from './sliderbanner.model';
+import { parseEnumQuery } from '../../utils/query';
 
 export class SliderBannerController {
     constructor(private readonly service: SliderBannerService) {}
@@ -37,6 +39,7 @@ export class SliderBannerController {
                 limit:    this.parsePositiveInt(req.query.limit, 10),
                 isActive: this.parseBoolean(req.query.isActive),
                 search:   req.query.search as string | undefined,
+                layout:   parseEnumQuery(req.query.layout, SLIDER_LAYOUTS),
             });
 
             res.status(200).json({ success: true, ...result });

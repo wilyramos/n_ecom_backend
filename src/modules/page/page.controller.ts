@@ -3,6 +3,7 @@
 import { Request, Response } from 'express';
 import { PageService } from './page.service';
 import { AppError } from '../../utils/AppError';
+import { parseBooleanQuery } from '../../utils/query';
 
 const pageService = new PageService();
 
@@ -44,7 +45,9 @@ export class PageController {
             const page = parseInt(req.query.page as string, 10) || 1;
             const limit = parseInt(req.query.limit as string, 10) || 10;
 
-            const result = await pageService.getAllPages(page, limit);
+            const result = await pageService.getAllPages(page, limit, {
+                isActive: parseBooleanQuery(req.query.isActive),
+            });
 
             res.status(200).json({
                 ok: true,

@@ -10,6 +10,7 @@ export interface GetAllAdminDto {
     limit?: number;
     isActive?: boolean;
     search?: string;
+    layout?: string;
 }
 
 export interface ReorderItemDto {

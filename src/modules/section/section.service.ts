@@ -1,11 +1,11 @@
 // File: backend/src/modules/section/section.service.ts
 
-import { UpdateQuery, Types } from 'mongoose';
+import { FilterQuery, UpdateQuery, Types } from 'mongoose';
 import slugify from 'slugify';
 import { Section, ISection, ISectionBlock } from './section.model';
 import { AppError } from '../../utils/AppError';
 import { buildPagination } from '../../utils/pagination';
-import { IRespuestaSeccionesPaginadas } from './section.interfaces';
+import { IRespuestaSeccionesPaginadas, ISeccionesFiltrosAdmin } from './section.interfaces';
 
 export class SectionService {
     /**
@@ -24,11 +24,18 @@ export class SectionService {
     /**
      * Obtiene el listado completo y paginado de secciones para el CMS administrativo.
      */
-    async getAllSections(page: number = 1, limit: number = 10): Promise<IRespuestaSeccionesPaginadas> {
+    async getAllSections(
+        page: number = 1,
+        limit: number = 10,
+        filters: ISeccionesFiltrosAdmin = {}
+    ): Promise<IRespuestaSeccionesPaginadas> {
         const skip = (page - 1) * limit;
+        const query: FilterQuery<ISection> = {};
+        if (filters.type) query.type = filters.type;
+        if (typeof filters.isActive === 'boolean') query.isActive = filters.isActive;
 
         const [data, total] = await Promise.all([
-            Section.find()
+            Section.find(query)
                 .sort({ order: 1 })
                 .skip(skip)
                 .limit(limit)
@@ -37,7 +44,7 @@ export class SectionService {
                     select: 'nombre precio imagenes slug stock'
                 })
                 .lean(),
-            Section.countDocuments()
+            Section.countDocuments(query)
         ]);
 
         const pagination = buildPagination(total, page, limit);

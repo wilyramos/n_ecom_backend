@@ -111,11 +111,12 @@ export class SliderBannerService {
     // ── ADMIN ─────────────────────────────────────────────────────────────────
 
     async getAllForAdmin(dto: GetAllAdminDto = {}): Promise<IRespuestaBannersPaginados> {
-        const { page = 1, limit = 10, isActive, search } = dto;
+        const { page = 1, limit = 10, isActive, search, layout } = dto;
 
         const filter: FilterQuery<ISliderBanner> = {};
 
         if (typeof isActive === 'boolean') filter.isActive = isActive;
+        if (layout) filter['design.layout'] = layout;
 
         if (search?.trim()) {
             const regex = { $regex: search.trim(), $options: 'i' };

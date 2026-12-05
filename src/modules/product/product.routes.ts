@@ -10,6 +10,7 @@ import {
     getBatchByIds,
     searchProducts
 } from './product.controller';
+import { authenticate, isAdmin } from '../../middleware/auth.middleware';
 
 const router = Router();
 
@@ -25,11 +26,12 @@ router.get('/search', searchProducts);
 
 // Rutas Administrativas (Inventario)
 router.get('/', getAllProducts);
-router.post('/', saveProduct); // Crear
-router.put('/:id', saveProduct); // Editar
-router.patch('/:id/stock', updateStock);
-router.patch('/:id/status', toggleStatus);
-router.delete('/:id', deleteProduct);
+// Escritura: solo administradores (antes estaban abiertas sin autenticación)
+router.post('/', authenticate, isAdmin, saveProduct); // Crear
+router.put('/:id', authenticate, isAdmin, saveProduct); // Editar
+router.patch('/:id/stock', authenticate, isAdmin, updateStock);
+router.patch('/:id/status', authenticate, isAdmin, toggleStatus);
+router.delete('/:id', authenticate, isAdmin, deleteProduct);
 
 
 

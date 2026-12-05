@@ -13,6 +13,7 @@ import mongoose from 'mongoose';
 import sharp from 'sharp';
 import Line from '../models/ProductLine';
 import { getCategoryFamilyIds } from '../services/category.service';
+import { buildPagination } from '../utils/pagination';
 
 export class ProductController {
     static async createProduct(req: Request, res: Response) {
@@ -276,9 +277,14 @@ export class ProductController {
                 Product.countDocuments(filter),
             ]);
 
+            const pagination = buildPagination(totalProducts, currentPage, pageSize);
+
             res.status(200).json({
+                data: products,
+                pagination,
+                // Formato anterior (compatibilidad)
                 products,
-                totalPages: Math.ceil(totalProducts / pageSize),
+                totalPages: pagination.totalPages,
                 currentPage,
                 totalProducts,
             });

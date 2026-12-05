@@ -3,29 +3,8 @@
 import { Types } from 'mongoose';
 import { Attendance, IAttendance } from './attendance.model';
 import { AppError } from '../../utils/AppError';
-
-export interface IAttendanceFilterDto {
-    startDate?: string;
-    endDate?: string;
-    search?: string;
-    page?: number;
-    limit?: number;
-}
-
-export interface IPaginatedAttendance {
-    data: IAttendance[];
-    meta: {
-        total: number;
-        page: number;
-        limit: number;
-        pages: number;
-    };
-    stats: {
-        globalWorkHours: number;
-        globalTotalRecords: number;
-        globalActiveDays: number;
-    };
-}
+import { buildPagination } from '../../utils/pagination';
+import { IAttendanceFilterDto, IPaginatedAttendance } from './attendance.interfaces';
 
 export class AttendanceService {
 
@@ -120,9 +99,13 @@ export class AttendanceService {
             Attendance.countDocuments(filter)
         ]);
 
+        const pagination = buildPagination(total, page, limit);
+
         return {
             data: data as IAttendance[],
-            meta: { total, page, limit, pages: Math.ceil(total / limit) }
+            pagination,
+            // Formato anterior (compatibilidad)
+            meta: { total, page, limit, pages: pagination.totalPages }
         };
     }
 
@@ -227,13 +210,17 @@ export class AttendanceService {
         const statsRaw = aggregationResult[0]?.globalStats[0] || { totalHours: 0, totalCount: 0, activeDays: 0 };
         const total = statsRaw.totalCount;
 
+        const pagination = buildPagination(total, page, limit);
+
         return {
             data,
+            pagination,
+            // Formato anterior (compatibilidad)
             meta: {
                 total,
                 page,
                 limit,
-                pages: Math.ceil(total / limit)
+                pages: pagination.totalPages
             },
             stats: {
                 globalWorkHours: statsRaw.totalHours,

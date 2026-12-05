@@ -3,31 +3,13 @@
 import { Types } from 'mongoose';
 import User, { IUser, UserRole, UserTipoDocumento } from '../../models/User';
 import { AppError } from '../../utils/AppError';
+import { buildPagination } from '../../utils/pagination';
+import {
+    IGetUsersQuery,
+    IPaginatedUsersResponse,
+    ISyncCheckoutProfileInput,
+} from './users.interfaces';
 import { checkPassword, hashPassword } from '../../utils/auth';
-
-interface IGetUsersQuery {
-    page?: number;
-    limit?: number;
-    nombre?: string;
-    email?: string;
-    telefono?: string;
-    numeroDocumento?: string;
-}
-
-interface IPaginatedUsersResponse {
-    totalUsers: number;
-    currentPage: number;
-    totalPages: number;
-    users: IUser[];
-}
-
-export interface ISyncCheckoutProfileInput {
-    nombre?: string;
-    apellidos?: string;
-    telefono?: string;
-    tipoDocumento?: UserTipoDocumento | string;
-    numeroDocumento?: string;
-}
 
 export class UsersService {
     static async getAllActive(query: IGetUsersQuery): Promise<IPaginatedUsersResponse> {
@@ -66,10 +48,15 @@ export class UsersService {
                 .lean(),
         ]);
 
+        const pagination = buildPagination(totalUsers, page, limit);
+
         return {
+            data: users as IUser[],
+            pagination,
+            // Claves anteriores (compatibilidad)
             totalUsers,
             currentPage: page,
-            totalPages: Math.ceil(totalUsers / limit),
+            totalPages: pagination.totalPages,
             users: users as IUser[],
         };
     }

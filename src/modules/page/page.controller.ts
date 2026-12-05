@@ -49,6 +49,7 @@ export class PageController {
             res.status(200).json({
                 ok: true,
                 data: result.data,
+                pagination: result.pagination,
                 meta: result.meta
             });
         } catch (error) {

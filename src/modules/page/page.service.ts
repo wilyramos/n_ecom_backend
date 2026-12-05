@@ -3,6 +3,8 @@
 import { UpdateQuery } from 'mongoose';
 import { Page, IPage } from './page.model';
 import { AppError } from '../../utils/AppError';
+import { buildPagination } from '../../utils/pagination';
+import { IRespuestaPaginasPaginadas } from './page.interfaces';
 import slugify from 'slugify';
 
 // Slugs fijos del sistema que colisionarían con rutas físicas del Storefront
@@ -33,10 +35,7 @@ export class PageService {
     /**
      * Obtiene todas las páginas de manera paginada para el Panel de Administración.
      */
-    async getAllPages(page: number = 1, limit: number = 10): Promise<{
-        data: IPage[];
-        meta: { total: number; page: number; pages: number; limit: number }
-    }> {
+    async getAllPages(page: number = 1, limit: number = 10): Promise<IRespuestaPaginasPaginadas> {
         const skip = (page - 1) * limit;
 
         const [data, total] = await Promise.all([
@@ -48,11 +47,13 @@ export class PageService {
             Page.countDocuments()
         ]);
 
-        const pages = Math.ceil(total / limit);
+        const pagination = buildPagination(total, page, limit);
 
         return {
             data: data as IPage[],
-            meta: { total, page, pages, limit }
+            pagination,
+            // Formato anterior (compatibilidad)
+            meta: { total, page, pages: pagination.totalPages, limit }
         };
     }
 

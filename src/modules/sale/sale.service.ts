@@ -2,6 +2,8 @@ import mongoose, { Types } from 'mongoose';
 import { Sale, ISale, SaleStatus, PaymentMethod } from '../../models/Sale';
 import Product from '../../models/Product';
 import { CashShift } from '../cash/cash.model';
+import { InventoryService } from '../inventory/inventory.service';
+import { TipoMovimiento } from '../inventory/inventory.model';
 
 export class SaleService {
     /**
@@ -37,6 +39,7 @@ export class SaleService {
             }
 
             await session.commitTransaction();
+            await this._registrarKardex(newSale, TipoMovimiento.VENTA_POS, -1);
             return newSale;
         } catch (error) {
             await session.abortTransaction();
@@ -101,6 +104,7 @@ export class SaleService {
             }
 
             await session.commitTransaction();
+            await this._registrarKardex(quote, TipoMovimiento.VENTA_POS, -1);
             return quote;
         } catch (error) {
             await session.abortTransaction();
@@ -108,6 +112,29 @@ export class SaleService {
         } finally {
             session.endSession();
         }
+    }
+
+    /**
+     * Registra la venta/devolución en el kardex de inventario.
+     * Se llama después del commit y nunca lanza error (no afecta a la venta).
+     */
+    private async _registrarKardex(sale: ISale, tipo: TipoMovimiento, signo: 1 | -1, motivo?: string) {
+        const items = (sale.items || []).map((item: any) => ({
+            productId: item.product?._id ?? item.product,
+            variantId: item.variantId,
+            quantity: item.quantity,
+        }));
+        await InventoryService.registrarMovimientos(
+            InventoryService.movimientosDeItems(items, tipo, signo, {
+                referencia: {
+                    modelo: 'Sale',
+                    id: sale._id as Types.ObjectId,
+                    codigo: sale.receiptNumber,
+                },
+                motivo,
+                usuarioId: (sale.employee as any)?._id ?? (sale.employee as any),
+            })
+        );
     }
 
     /**
@@ -124,7 +151,8 @@ export class SaleService {
                         "variants._id": item.variantId,
                         "variants.stock": { $gte: item.quantity }
                     },
-                    { $inc: { "variants.$.stock": -item.quantity } },
+                    // También el total del producto, igual que en pedidos online
+                    { $inc: { "variants.$.stock": -item.quantity, stock: -item.quantity } },
                     { session, new: true }
                 );
                 if (!product) throw new Error(`Stock insuficiente para variante de: ${item.product}`);
@@ -269,6 +297,7 @@ export class SaleService {
             await sale.save({ session });
 
             await session.commitTransaction();
+            await this._registrarKardex(sale, TipoMovimiento.DEVOLUCION_POS, 1, reason);
             return sale;
         } catch (error) {
             await session.abortTransaction();
@@ -287,7 +316,7 @@ export class SaleService {
                 // Devolver a Variante
                 await Product.findOneAndUpdate(
                     { _id: item.product, "variants._id": item.variantId },
-                    { $inc: { "variants.$.stock": item.quantity } },
+                    { $inc: { "variants.$.stock": item.quantity, stock: item.quantity } },
                     { session }
                 );
             } else {

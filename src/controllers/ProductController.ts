@@ -1,6 +1,8 @@
 import { Request, Response } from 'express';
 import Category, { type ICategory } from '../models/Category';
 import Product, { type IProduct, type IVariant } from '../models/Product';
+import { InventoryService } from '../modules/inventory/inventory.service';
+import { TipoMovimiento } from '../modules/inventory/inventory.model';
 import formidable from 'formidable';
 // import cloudinary from 'cloudinary';
 import { v4 as uuid } from 'uuid';
@@ -176,6 +178,15 @@ export class ProductController {
 
             const product = new Product(newProduct);
             await product.save();
+
+            // Kardex: stock con el que se crea el producto
+            await InventoryService.registrarDiferencias(
+                product._id as any,
+                new Map(),
+                InventoryService.snapshotStock(product),
+                TipoMovimiento.STOCK_INICIAL,
+                { usuarioId: (req as any).user?._id }
+            );
 
             res.status(201).json({ message: 'Producto creado correctamente' });
         } catch (error: any) {
@@ -774,6 +785,7 @@ export class ProductController {
                 res.status(404).json({ message: 'Producto no encontrado' });
                 return;
             }
+            const stockAntes = InventoryService.snapshotStock(existingProduct);
 
             if (imagenes && imagenes.length > 15) {
                 res.status(400).json({ message: 'No se pueden subir más de 15 imágenes' });
@@ -904,6 +916,15 @@ export class ProductController {
             existingProduct.complementarios = complementarios ?? existingProduct.complementarios;
 
             await existingProduct.save();
+
+            // Kardex: cambios de stock hechos desde el formulario del producto
+            await InventoryService.registrarDiferencias(
+                existingProduct._id as any,
+                stockAntes,
+                InventoryService.snapshotStock(existingProduct),
+                TipoMovimiento.EDICION_PRODUCTO,
+                { usuarioId: (req as any).user?._id }
+            );
 
             res.status(200).json({ message: 'Producto actualizado correctamente' });
         } catch (error: any) {

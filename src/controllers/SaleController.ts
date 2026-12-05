@@ -4,6 +4,8 @@ import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { Sale } from '../models/Sale';
 import Product from '../models/Product';
+import { InventoryService } from '../modules/inventory/inventory.service';
+import { TipoMovimiento } from '../modules/inventory/inventory.model';
 import { startOfDay, endOfDay, parseISO, differenceInDays } from 'date-fns';
 import { SaleStatus, PaymentMethod } from '../models/Sale';
 import PDFDocument from "pdfkit";
@@ -106,6 +108,16 @@ export class SaleController {
 
             await sale.save({ session });
             await session.commitTransaction();
+
+            // Kardex (después del commit: si falla no afecta a la venta)
+            await InventoryService.registrarMovimientos(
+                InventoryService.movimientosDeItems(
+                    validatedItems.map((i) => ({ productId: i.product, variantId: i.variantId, quantity: i.quantity })),
+                    TipoMovimiento.VENTA_POS,
+                    -1,
+                    { referencia: { modelo: 'Sale', id: sale._id as any, codigo: sale.receiptNumber }, usuarioId: employee }
+                )
+            );
 
             res.status(201).json({
                 message: 'Venta creada correctamente',

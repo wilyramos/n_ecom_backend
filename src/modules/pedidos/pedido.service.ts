@@ -15,6 +15,7 @@ import crypto from 'crypto';
 import { PaymentGatewayFactory } from './gateways/payment-gateway.factory';
 import { OrderEmail } from '../../emails/OrderEmailResend';
 import { InventoryService } from '../inventory/inventory.service';
+import { IContextoMovimiento } from '../inventory/inventory.interfaces';
 import { AppError } from '../../utils/AppError';
 import Product from '../../models/Product';
 import { cuponService } from '../cupon/cupon.service';
@@ -49,6 +50,17 @@ export class PedidoService {
   /**
    * Genera el identificador alfanumérico complejo para pasarelas (ej: 2609240004B705)
    */
+  /** Referencia del pedido para el kardex de inventario */
+  private contextoInventario(pedido: IPedido): IContextoMovimiento {
+    return {
+      referencia: {
+        modelo: 'Pedido',
+        id: pedido._id as Types.ObjectId,
+        codigo: pedido.codigoPedido || pedido.orderNumber,
+      },
+    };
+  }
+
   private async generarNumeroPedido(): Promise<string> {
     const hoy = new Date();
     const year = hoy.getFullYear().toString().slice(-2);
@@ -225,7 +237,7 @@ export class PedidoService {
     pedido.statusHistory.push({ status: EstadoPedido.PROCESSING, changedAt: new Date() });
 
     await pedido.save();
-    await InventoryService.descontarStockItems(pedido.items);
+    await InventoryService.descontarStockItems(pedido.items, this.contextoInventario(pedido));
 
     // En efectivo los admins ya fueron avisados al crear el pedido: no duplicar el aviso
     const esEfectivoPago = pedido.payment.provider.toLowerCase() === CASH_PROVIDER;
@@ -397,7 +409,7 @@ export class PedidoService {
     await pedido.save();
 
     if (pagoPreviamenteAprobado) {
-      await InventoryService.reponerStockItems(pedido.items);
+      await InventoryService.reponerStockItems(pedido.items, this.contextoInventario(pedido));
       console.log(`📦 [Inventario] Stock repuesto para pedido cancelado #${pedido.codigoPedido || pedido.orderNumber}`);
     }
   }
@@ -818,7 +830,7 @@ export class PedidoService {
       nuevoEstado === EstadoPedido.CANCELED &&
       estadoAnterior !== EstadoPedido.CANCELED
     ) {
-      await InventoryService.reponerStockItems(pedido.items);
+      await InventoryService.reponerStockItems(pedido.items, this.contextoInventario(pedido));
       console.log(`📦 [Inventario] Stock reabastecido para la orden cancelada #${pedido.codigoPedido || pedido.orderNumber}`);
     }
 
@@ -889,7 +901,7 @@ export class PedidoService {
       await pedido.save();
 
       if (pagoHabiaSidoAprobado) {
-        await InventoryService.reponerStockItems(pedido.items);
+        await InventoryService.reponerStockItems(pedido.items, this.contextoInventario(pedido));
       }
     }
 

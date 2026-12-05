@@ -1,4 +1,6 @@
 import Product from "../../models/Product";
+import { InventoryService } from '../inventory/inventory.service';
+import { TipoMovimiento } from '../inventory/inventory.model';
 import { FilterQuery } from "mongoose";
 
 export class ProductService {
@@ -80,21 +82,37 @@ export class ProductService {
      */
     async saveProduct(id: string | undefined, data: any) {
         if (id) {
-            return await Product.findByIdAndUpdate(id, data, { new: true, runValidators: true });
+            const antes = await Product.findById(id).select('stock variants._id variants.stock').lean();
+            const actualizado = await Product.findByIdAndUpdate(id, data, { new: true, runValidators: true });
+            if (antes && actualizado) {
+                await InventoryService.registrarDiferencias(
+                    actualizado._id as any,
+                    InventoryService.snapshotStock(antes as any),
+                    InventoryService.snapshotStock(actualizado),
+                    TipoMovimiento.EDICION_PRODUCTO
+                );
+            }
+            return actualizado;
         }
         // Nota: El modelo requiere 'slug'. Si no viene en data, asegúrate de generarlo.
-        return await Product.create(data);
+        const creado = await Product.create(data);
+        await InventoryService.registrarDiferencias(
+            creado._id as any,
+            new Map(),
+            InventoryService.snapshotStock(creado),
+            TipoMovimiento.STOCK_INICIAL
+        );
+        return creado;
     }
 
     /**
      * Ajuste rápido de inventario
      */
     async updateStock(id: string, newStock: number) {
-        return await Product.findByIdAndUpdate(
-            id, 
-            { $set: { stock: newStock } }, 
-            { new: true }
-        );
+        // Pasa por el módulo de inventario: ajuste atómico y registro en el kardex.
+        // En productos con variantes se debe ajustar cada variante desde /api/inventario/ajustes.
+        await InventoryService.ajustarStockManual(id, newStock);
+        return await Product.findById(id);
     }
 
     /**

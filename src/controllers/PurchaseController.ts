@@ -2,6 +2,8 @@ import { Request, Response } from "express";
 import mongoose from "mongoose";
 import Product from "../models/Product";
 import { Purchase } from "../models/Purchase";
+import { InventoryService } from '../modules/inventory/inventory.service';
+import { TipoMovimiento } from '../modules/inventory/inventory.model';
 
 export class PurchaseController {
     static async createPurchase(req: Request, res: Response) {
@@ -45,6 +47,20 @@ export class PurchaseController {
 
             await session.commitTransaction();
             session.endSession();
+
+            // Kardex (después del commit: si falla no afecta a la compra)
+            await InventoryService.registrarMovimientos(
+                InventoryService.movimientosDeItems(
+                    items.map((i: any) => ({ productId: i.productId, quantity: i.quantity })),
+                    TipoMovimiento.COMPRA,
+                    1,
+                    {
+                        referencia: { modelo: 'Purchase', id: nuevaCompra._id as any },
+                        motivo: proveedor ? `Proveedor: ${proveedor}` : undefined,
+                        usuarioId: (req as any).user?._id,
+                    }
+                )
+            );
 
             res.status(201).json(nuevaCompra);
             return;

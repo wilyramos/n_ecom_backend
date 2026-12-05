@@ -37,6 +37,8 @@ export class ClaimController {
             res.status(200).json({
                 status: 'success',
                 data: result.claims,
+                pagination: result.pagination,
+                // Formato anterior (compatibilidad)
                 total: result.total,
                 page: result.page,
                 pages: result.pages

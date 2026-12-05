@@ -1,6 +1,8 @@
 // File: backend/src/modules/claim/claim.service.ts
 import Claim, { IClaim } from './claim.model';
 import { AppError } from '../../utils/AppError';
+import { buildPagination } from '../../utils/pagination';
+import { IClaimFiltrosAdmin, IRespuestaReclamosPaginados } from './claim.interfaces';
 import { ClaimEmail } from '../../emails/ClaimEmailResend';
 
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -120,7 +122,7 @@ export class ClaimService {
     /**
      * Listado paginado y filtrado exclusivo para administración
      */
-    static async getAll(filters: { estado?: string; search?: string; limit?: number; page?: number } = {}) {
+    static async getAll(filters: IClaimFiltrosAdmin = {}): Promise<IRespuestaReclamosPaginados> {
         const { estado, search, limit = 10, page = 1 } = filters;
         const query: any = {};
 
@@ -144,7 +146,9 @@ export class ClaimService {
             Claim.countDocuments(query)
         ]);
 
-        return { claims, total, page, pages: Math.ceil(total / limit) };
+        const pagination = buildPagination(total, page, limit);
+
+        return { claims, pagination, total, page, pages: pagination.totalPages };
     }
 
     /**

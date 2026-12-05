@@ -3,6 +3,9 @@
 import { Request, Response, NextFunction } from 'express';
 import { cuponService } from './cupon.service';
 import { verificarPreciosContraBD } from '../pedidos/pedido-precios';
+import Cupon from './cupon.model';
+import { CuponEmail } from '../../emails/CuponEmailResend';
+import { AppError } from '../../utils/AppError';
 
 export class CuponController {
   // ── PÚBLICO (checkout) ────────────────────────────────────────────────────
@@ -35,6 +38,31 @@ export class CuponController {
         estado,
       });
       res.status(200).json({ success: true, ...result });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /** Envía el cupón con su diseño visual a uno o varios correos */
+  enviarPorCorreo = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const cupon = await Cupon.findById(req.params.id as string);
+      if (!cupon) throw new AppError('Cupón no encontrado', 404);
+      if (!cupon.activo) throw new AppError('El cupón está inactivo. Actívalo antes de enviarlo.', 400);
+      if (cupon.fechaFin && cupon.fechaFin.getTime() < Date.now()) {
+        throw new AppError('El cupón ya venció. Actualiza su vigencia antes de enviarlo.', 400);
+      }
+
+      const { enviados, fallidos } = await CuponEmail.enviarCupon(cupon, req.body.emails, req.body.mensaje);
+      if (enviados.length === 0) throw new AppError('No se pudo enviar el cupón a ningún correo', 502);
+
+      res.status(200).json({
+        success: true,
+        data: { enviados, fallidos },
+        message: fallidos.length
+          ? `Enviado a ${enviados.length} correo(s); falló en ${fallidos.length}`
+          : `Cupón enviado a ${enviados.length} correo(s)`,
+      });
     } catch (error) {
       next(error);
     }

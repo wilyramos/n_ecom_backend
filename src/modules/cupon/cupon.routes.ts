@@ -7,6 +7,7 @@ import {
   actualizarCuponSchema,
   crearCuponSchema,
   cuponIdSchema,
+  enviarCuponSchema,
   listarCuponesSchema,
   validarCuponSchema,
 } from './cupon.schema';
@@ -56,6 +57,13 @@ router.patch(
   isAdmin,
   validateSchema(cuponIdSchema),
   cuponController.cambiarEstado
+);
+router.post(
+  '/:id/enviar',
+  authenticate,
+  isAdmin,
+  validateSchema(enviarCuponSchema),
+  cuponController.enviarPorCorreo
 );
 router.delete('/:id', authenticate, isAdmin, validateSchema(cuponIdSchema), cuponController.eliminar);
 

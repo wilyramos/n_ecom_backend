@@ -89,6 +89,18 @@ export const cuponIdSchema = z.object({
   params: z.object({ id: z.string().regex(objectIdRegex, { message: 'ID no válido' }) }),
 });
 
+export const enviarCuponSchema = z.object({
+  params: z.object({ id: z.string().regex(objectIdRegex, { message: 'ID no válido' }) }),
+  body: z.object({
+    emails: z
+      .array(z.string().trim().toLowerCase().email({ message: 'Correo no válido' }))
+      .min(1, { message: 'Ingresa al menos un correo' })
+      .max(20, { message: 'Máximo 20 correos por envío' })
+      .transform((lista) => [...new Set(lista)]),
+    mensaje: z.string().trim().max(500, { message: 'El mensaje no puede superar 500 caracteres' }).optional(),
+  }),
+});
+
 export const listarCuponesSchema = z.object({
   query: z.object({
     page: z.coerce.number().int().positive().default(1),

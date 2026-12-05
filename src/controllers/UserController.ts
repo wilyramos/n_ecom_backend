@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import User from '../models/User';
 import { UserRole } from '../models/User';
 import { checkPassword, hashPassword } from "../utils/auth";
+import { buildPagination } from "../utils/pagination";
 
 
 
@@ -80,10 +81,15 @@ export class UserController {
                 .sort({ createdAt: -1 });
 
             const totalClients = await User.countDocuments({ rol: 'cliente' });
+            const pagination = buildPagination(totalClients, page, limit);
+
             res.status(200).json({
+                data: clients,
+                pagination,
+                // Formato anterior (compatibilidad)
                 totalUsers: totalClients,
                 currentPage: page,
-                totalPages: Math.ceil(totalClients / limit),
+                totalPages: pagination.totalPages,
                 users: clients
             });
         } catch {

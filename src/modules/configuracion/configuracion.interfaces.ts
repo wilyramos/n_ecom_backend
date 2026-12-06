@@ -1,6 +1,6 @@
 // File: backend/src/modules/configuracion/configuracion.interfaces.ts
 
-import { ClaveMetodoPago } from './configuracion.model';
+import { ClaveMetodoPago, ILogoPago } from './configuracion.model';
 
 /** Método de pago tal como lo ven el admin y el checkout */
 export interface IMetodoPagoDTO {
@@ -26,6 +26,10 @@ export interface ConfiguracionPagosDTO {
   mercadopagoDisponible: boolean;
   /** Todos los métodos ordenados */
   metodos: IMetodoPagoDTO[];
+  /** Logos de medios de pago en el orden de la tienda (incluye los inactivos, para el admin) */
+  logos: ILogoPago[];
+  /** true si los logos son los de fábrica (el admin aún no los ha editado) */
+  logosPorDefecto: boolean;
 }
 
 export interface ICambioMetodoPago {
@@ -40,4 +44,6 @@ export interface ICambiosConfiguracionPagos {
   mpRecargoPorcentaje?: number;
   mercadopagoHabilitado?: boolean;
   metodos?: ICambioMetodoPago[];
+  /** Reemplaza la lista completa de logos (en el orden recibido) */
+  logos?: ILogoPago[];
 }

@@ -4,6 +4,7 @@ import {
   CLAVES_METODO_PAGO,
   ClaveMetodoPago,
   ConfiguracionPagos,
+  ILogoPago,
   IMetodoPagoConfig,
   MP_RECARGO_DEFAULT,
 } from './configuracion.model';
@@ -50,6 +51,16 @@ const METODOS_POR_DEFECTO: Record<ClaveMetodoPago, Omit<IMetodoPagoDTO, 'credenc
     habilitado: false,
   },
 };
+
+/** Los logos que la tienda mostraba antes de ser configurables (archivos en frontend/public/payments) */
+const LOGOS_POR_DEFECTO: ILogoPago[] = [
+  { nombre: 'Cuotéalo', imagen: '/payments/cuotealo.webp', activo: true },
+  { nombre: 'BCP', imagen: '/payments/bcp.png', activo: true },
+  { nombre: 'Interbank', imagen: '/payments/interbank.png', activo: true },
+  { nombre: 'Scotiabank', imagen: '/payments/scotiabank.png', activo: true },
+  { nombre: 'BBVA', imagen: '/payments/bbva.webp', activo: true },
+  { nombre: 'Diners Club', imagen: '/payments/diners.png', activo: true },
+];
 
 const tieneEnv = (nombre: string) => Boolean(process.env[nombre]?.trim());
 
@@ -110,6 +121,7 @@ export class ConfiguracionService {
     }).sort((a, b) => a.orden - b.orden);
 
     const mp = metodos.find((m) => m.clave === 'mercadopago')!;
+    const logosGuardados = Array.isArray(doc?.logos) ? doc!.logos : null;
 
     return {
       mpRecargoPorcentaje: doc?.mpRecargoPorcentaje ?? MP_RECARGO_DEFAULT,
@@ -117,6 +129,8 @@ export class ConfiguracionService {
       mercadopagoCredenciales: mp.credenciales,
       mercadopagoDisponible: mp.disponible,
       metodos,
+      logos: (logosGuardados ?? LOGOS_POR_DEFECTO).map(({ nombre, imagen, activo }) => ({ nombre, imagen, activo })),
+      logosPorDefecto: logosGuardados === null,
     };
   }
 
@@ -163,6 +177,14 @@ export class ConfiguracionService {
       if (!simulado) {
         throw new AppError('Debe quedar al menos un método de pago disponible en el checkout.', 400);
       }
+    }
+
+    if (cambios.logos !== undefined) {
+      $set.logos = cambios.logos.map(({ nombre, imagen, activo }) => ({
+        nombre: nombre.trim(),
+        imagen: imagen.trim(),
+        activo,
+      }));
     }
 
     if (Object.keys($set).length > 0) {

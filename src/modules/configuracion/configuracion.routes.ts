@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { configuracionService } from './configuracion.service';
 import { validateSchema } from '../../middleware/validate.middleware';
 import { authenticate, isAdmin } from '../../middleware/auth.middleware';
-import { CLAVES_METODO_PAGO } from './configuracion.model';
+import { CLAVES_METODO_PAGO, MAX_LOGOS_PAGO } from './configuracion.model';
 
 const router = Router();
 
@@ -35,8 +35,29 @@ const actualizarPagosSchema = z.object({
         )
         .max(CLAVES_METODO_PAGO.length)
         .optional(),
+      logos: z
+        .array(
+          z.object({
+            nombre: z
+              .string()
+              .trim()
+              .min(2, { message: 'El nombre del logo debe tener al menos 2 caracteres' })
+              .max(60, { message: 'El nombre del logo no puede superar 60 caracteres' }),
+            imagen: z
+              .string()
+              .trim()
+              .max(500)
+              // Imagen subida (https) o un logo incluido en la tienda (/payments/...)
+              .refine((v) => /^https:\/\/\S+$/.test(v) || /^\/payments\/[\w.-]+$/.test(v), {
+                message: 'La imagen del logo no es válida',
+              }),
+            activo: z.boolean(),
+          })
+        )
+        .max(MAX_LOGOS_PAGO, { message: `Máximo ${MAX_LOGOS_PAGO} logos` })
+        .optional(),
     })
-    .refine((data) => data.mpRecargoPorcentaje !== undefined || data.mercadopagoHabilitado !== undefined || data.metodos?.length, {
+    .refine((data) => data.mpRecargoPorcentaje !== undefined || data.mercadopagoHabilitado !== undefined || data.metodos?.length || data.logos !== undefined, {
       message: 'Envía al menos un campo a actualizar',
     }),
   query: z.any().optional(),

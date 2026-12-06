@@ -38,6 +38,7 @@ import pedidoRouter from './modules/pedidos/pedido.routes'
 import webhookRouterV3 from './modules/webhooks/webhook.routes'
 import ticketRouter from './modules/ticket/ticket.routes'
 import inventoryRouter from './modules/inventory/inventory.routes'
+import notificacionesRouter from './modules/notificaciones/notificaciones.routes'
 import clientesRouter from './modules/clientes/clientes.routes'
 import rolesRouter from './modules/roles/roles.routes'
 import reportsRouterV3 from './modules/reports/reports.routes'
@@ -91,6 +92,7 @@ app.use('/api/tickets', ticketRouter)
 app.use('/api/seo', seoRouter)
 app.use('/api/cupones', cuponRouter)
 app.use('/api/inventario', inventoryRouter)
+app.use('/api/notificaciones', notificacionesRouter)
 app.use('/api/clientes', clientesRouter)
 app.use('/api/roles', rolesRouter)
 app.use('/api/configuracion', configuracionRouter)

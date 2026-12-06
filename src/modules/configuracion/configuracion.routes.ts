@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { configuracionService } from './configuracion.service';
 import { validateSchema } from '../../middleware/validate.middleware';
 import { authenticate, isAdmin } from '../../middleware/auth.middleware';
+import { CLAVES_METODO_PAGO } from './configuracion.model';
 
 const router = Router();
 
@@ -17,15 +18,32 @@ const actualizarPagosSchema = z.object({
         .max(100, { message: 'El porcentaje no puede superar 100' })
         .optional(),
       mercadopagoHabilitado: z.boolean({ message: 'El interruptor de Mercado Pago debe ser verdadero o falso' }).optional(),
+      metodos: z
+        .array(
+          z.object({
+            clave: z.enum(CLAVES_METODO_PAGO, { message: 'Método de pago no válido' }),
+            habilitado: z.boolean().optional(),
+            nombre: z
+              .string()
+              .trim()
+              .min(2, { message: 'El nombre del método debe tener al menos 2 caracteres' })
+              .max(60, { message: 'El nombre del método no puede superar 60 caracteres' })
+              .optional(),
+            descripcion: z.string().trim().max(140, { message: 'La descripción no puede superar 140 caracteres' }).optional(),
+            orden: z.number().int().min(0).max(99).optional(),
+          })
+        )
+        .max(CLAVES_METODO_PAGO.length)
+        .optional(),
     })
-    .refine((data) => data.mpRecargoPorcentaje !== undefined || data.mercadopagoHabilitado !== undefined, {
+    .refine((data) => data.mpRecargoPorcentaje !== undefined || data.mercadopagoHabilitado !== undefined || data.metodos?.length, {
       message: 'Envía al menos un campo a actualizar',
     }),
   query: z.any().optional(),
   params: z.any().optional(),
 });
 
-// Público: el checkout necesita saber si Mercado Pago está disponible y el porcentaje para mostrar el total
+// Público: el checkout necesita los métodos disponibles y el recargo de Mercado Pago para mostrar el total
 router.get('/pagos', async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const data = await configuracionService.obtenerConfiguracionPagos();

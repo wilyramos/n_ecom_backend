@@ -253,6 +253,9 @@ export class PedidoService {
     const orderNumber = await this.generarNumeroPedido();
     const codigoPedido = await this.generarCodigoPedidoLegible();
 
+    // El método debe estar habilitado en el admin (no se confía en lo que muestre el navegador)
+    await configuracionService.asegurarMetodoDisponible(data.payment.provider);
+
     const esEfectivo = data.payment.provider.toLowerCase() === CASH_PROVIDER;
     const descuentoEfectivo = esEfectivo ? await this.calcularDescuentoEfectivo(data.items) : 0;
 

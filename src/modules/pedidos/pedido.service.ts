@@ -17,6 +17,7 @@ import { OrderEmail } from '../../emails/OrderEmailResend';
 import { InventoryService } from '../inventory/inventory.service';
 import { IContextoMovimiento } from '../inventory/inventory.interfaces';
 import { AppError } from '../../utils/AppError';
+import { textoARegex } from '../../utils/query';
 import Product from '../../models/Product';
 import { cuponService } from '../cupon/cupon.service';
 import { verificarPreciosContraBD } from './pedido-precios';
@@ -671,10 +672,8 @@ export class PedidoService {
     return result.modifiedCount;
   }
 
-  async obtenerPedidos(params: IPedidoQueryParams): Promise<IRespuestaPedidosPaginados<IPedido>> {
-    const page = Number(params.page) || 1;
-    const limit = Number(params.limit) || 10;
-    const skip = (page - 1) * limit;
+  /** Filtro del listado admin de pedidos (lo comparten el listado y la exportación CSV) */
+  construirFiltroPedidos(params: IPedidoQueryParams): FilterQuery<IPedido> {
     const filtro: FilterQuery<IPedido> = {};
 
     if (
@@ -704,12 +703,14 @@ export class PedidoService {
       }
     }
 
-    if (params.search) {
+    // Texto escapado: un "(" o un patrón costoso ya no rompe ni bloquea la búsqueda
+    const busqueda = textoARegex(params.search);
+    if (busqueda) {
       filtro.$or = [
-        { codigoPedido: { $regex: params.search, $options: 'i' } },
-        { orderNumber: { $regex: params.search, $options: 'i' } },
-        { 'customerProfile.email': { $regex: params.search, $options: 'i' } },
-        { 'customerProfile.numeroDocumento': { $regex: params.search, $options: 'i' } },
+        { codigoPedido: busqueda },
+        { orderNumber: busqueda },
+        { 'customerProfile.email': busqueda },
+        { 'customerProfile.numeroDocumento': busqueda },
       ];
     }
 
@@ -722,6 +723,15 @@ export class PedidoService {
         filtro.createdAt.$lte = endOfDay;
       }
     }
+
+    return filtro;
+  }
+
+  async obtenerPedidos(params: IPedidoQueryParams): Promise<IRespuestaPedidosPaginados<IPedido>> {
+    const page = Number(params.page) || 1;
+    const limit = Number(params.limit) || 10;
+    const skip = (page - 1) * limit;
+    const filtro = this.construirFiltroPedidos(params);
 
     const [data, total] = await Promise.all([
       Pedido.find(filtro).sort({ createdAt: -1 }).skip(skip).limit(limit).populate('user', 'nombre email'),

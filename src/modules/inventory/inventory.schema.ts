@@ -36,6 +36,24 @@ export const listarMovimientosSchema = z.object({
   }),
 });
 
+/** Exportar: mismos filtros que los listados, sin paginación */
+export const exportarStockSchema = z.object({ query: listarStockSchema.shape.query.omit({ page: true, limit: true }) });
+export const exportarMovimientosSchema = z.object({
+  query: listarMovimientosSchema.shape.query.omit({ page: true, limit: true }),
+});
+
+export const importarConteoSchema = z.object({
+  body: z.object({
+    csv: z.string().min(1, { message: 'El archivo está vacío' }).max(2_000_000, { message: 'El archivo supera 2 MB' }),
+    modo: z.enum(['previsualizar', 'aplicar']),
+    motivo: z
+      .string()
+      .trim()
+      .min(3, { message: 'Indica el motivo del conteo' })
+      .max(200, { message: 'El motivo no puede superar 200 caracteres' }),
+  }),
+});
+
 export const ajustarStockSchema = z.object({
   body: z
     .object({

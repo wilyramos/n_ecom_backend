@@ -4,6 +4,7 @@ import { Router } from 'express';
 import { PedidoController } from './pedido.controller';
 import { validateSchema } from '../../middleware/validate.middleware';
 import { authenticate, authenticateOptional, isAdminOrVendedor } from '../../middleware/auth.middleware';
+import { requirePermiso } from '../../middleware/permisos.middleware';
 import {
   crearPedidoSchema,
   obtenerPedidoPorIdSchema,
@@ -39,6 +40,9 @@ router.post(
   validateSchema(procesarCargoCulqiSchema),
   pedidoController.procesarCargoCulqi
 );
+
+// Exportar CSV con los filtros del listado: "pedidos.exportar" (por defecto, solo administradores)
+router.get('/exportar', authenticate, requirePermiso('pedidos.exportar'), pedidoController.exportarPedidos);
 
 // Compras del cliente autenticado
 router.get(

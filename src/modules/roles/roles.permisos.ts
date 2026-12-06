@@ -30,6 +30,21 @@ export const PERMISOS = {
     nombre: 'Exportar clientes',
     descripcion: 'Descargar el listado de clientes en CSV (datos personales).',
   },
+  'productos.exportar': {
+    grupo: 'Productos',
+    nombre: 'Exportar productos',
+    descripcion: 'Descargar el catálogo (productos, variantes, precios y stock) en CSV.',
+  },
+  'productos.importar': {
+    grupo: 'Productos',
+    nombre: 'Importar productos',
+    descripcion: 'Actualizar precios, costos y estado de productos desde un CSV.',
+  },
+  'pedidos.exportar': {
+    grupo: 'Pedidos',
+    nombre: 'Exportar pedidos',
+    descripcion: 'Descargar pedidos en CSV (incluye datos de clientes).',
+  },
   'inventario.ver': {
     grupo: 'Inventario',
     nombre: 'Ver inventario',

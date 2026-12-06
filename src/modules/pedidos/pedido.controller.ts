@@ -1,6 +1,7 @@
 // File: backend/src/modules/pedidos/pedido.controller.ts
 
 import { Request, Response, NextFunction } from 'express';
+import { exportarPedidosCsv } from './pedido.csv';
 import { PedidoService } from './pedido.service';
 import { EstadoPedido } from './pedido.model';
 import { IPedidoQueryParams } from './pedido.interfaces';
@@ -131,6 +132,30 @@ export class PedidoController {
         success: true,
         data: pedidos,
       });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /** CSV con los mismos filtros del listado (sin paginación) */
+  exportarPedidos = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const texto = (v: unknown) => (typeof v === 'string' && v.trim() ? v : undefined);
+      const q = req.query;
+      const csv = await exportarPedidosCsv(this.pedidoService, {
+        status: texto(q.status),
+        paymentStatus: texto(q.paymentStatus),
+        paymentProvider: texto(q.paymentProvider),
+        deliveryMethod: texto(q.deliveryMethod),
+        cupon: texto(q.cupon),
+        dateFrom: texto(q.dateFrom),
+        dateTo: texto(q.dateTo),
+        search: texto(q.search),
+      });
+      const fecha = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Lima' });
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="pedidos-${fecha}.csv"`);
+      res.status(200).send(csv);
     } catch (error) {
       next(error);
     }

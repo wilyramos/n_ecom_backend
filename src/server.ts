@@ -59,7 +59,10 @@ app.set('trust proxy', true)
 connectDB()
 
 app.use(morgan('dev'))
-app.use(express.json())
+// Las importaciones CSV usan su propio parser con límite de 2 MB (en su router); el resto, el límite por defecto
+const RUTAS_IMPORTACION_CSV = ['/api/inventario/importar-conteo', '/api/products/v2/importar']
+const jsonPorDefecto = express.json()
+app.use((req, res, next) => (RUTAS_IMPORTACION_CSV.includes(req.path) ? next() : jsonPorDefecto(req, res, next)))
 
 // Servir archivos estáticos temporales para previsualización en el frontend
 app.use('/uploads/temp', express.static(path.join(process.cwd(), 'uploads/temp')))

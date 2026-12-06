@@ -12,6 +12,21 @@ export interface IGetUsersQuery {
     email?: string;
     telefono?: string;
     numeroDocumento?: string;
+    /** 'equipo' = todos menos clientes; 'clientes' = solo clientes; sin valor = todos (como antes) */
+    tipo?: 'equipo' | 'clientes';
+}
+
+/** Asignación de acceso a un miembro del equipo */
+export interface IAsignacionRol {
+    rol: 'cliente' | 'administrador' | 'vendedor' | 'colaborador';
+    /** Rol personalizado (su rol base reemplaza a "rol") */
+    rolPersonalizado?: string | null;
+}
+
+/** Quien realiza la acción */
+export interface IActorEquipo {
+    id: string;
+    permisos: import('../roles/roles.permisos').Permiso[];
 }
 
 /**

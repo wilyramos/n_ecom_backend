@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import { authenticate, isAdminOrVendedor, isAdmin } from '../middleware/auth';
 import { UserController } from '../controllers/UserController';
+import { UsersController } from '../modules/users/users.controller';
+import { UsersService } from '../modules/users/users.service';
+import { requirePermiso } from '../middleware/permisos.middleware';
 
 const router = Router();
 
@@ -20,19 +23,30 @@ router.get(
     UserController.getAllClients
 );
 
-// Actualizar rol (solo admin)
+// Actualizar rol: mismas reglas de equipo que /api/users/v2/:id/role (permisos, sin escalada)
 router.put(
     '/:id/role',
     authenticate,
-    isAdmin,
-    UserController.updateUserRole
+    requirePermiso('usuarios.gestionar'),
+    UsersController.changeUserRole
 );
 
-// Actualizar contraseña de usuario (solo admin)
+// Actualizar contraseña de otro usuario: solo quien gestiona el equipo y nunca a alguien con más permisos
 router.put(
     '/:id/password',
     authenticate,
-    isAdmin,
+    requirePermiso('usuarios.gestionar'),
+    async (req, res, next) => {
+        try {
+            await UsersService.asegurarPuedeGestionar(
+                { id: String(req.user?._id), permisos: req.permisos ?? [] },
+                req.params.id as string
+            );
+            next();
+        } catch (error) {
+            next(error);
+        }
+    },
     UserController.updateUserPassword
 );
 

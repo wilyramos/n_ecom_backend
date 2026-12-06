@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { body, param, query } from 'express-validator';
 import { UsersController } from './users.controller';
 import { handleInputErrors } from '../../middleware/validation';
-import { authenticate, isAdmin, isAdminOrVendedor } from '../../middleware/auth';
+import { authenticate, isAdminOrVendedor } from '../../middleware/auth';
+import { cargarPermisos, requirePermiso } from '../../middleware/permisos.middleware';
 
 const router = Router();
 
@@ -52,9 +53,21 @@ router.get('/:id',
     UsersController.getUserById
 );
 
+// Agregar al equipo una cuenta ya registrada
+router.post('/equipo',
+    authenticate,
+    requirePermiso('usuarios.gestionar'),
+    body('email').isEmail().withMessage('El correo electrónico provisto no es válido'),
+    body('rol').isIn(['administrador', 'vendedor', 'colaborador']).withMessage('El rol proporcionado no es válido'),
+    body('rolPersonalizado').optional({ nullable: true }).isMongoId().withMessage('El rol personalizado no es válido'),
+    handleInputErrors,
+    UsersController.addToTeam
+);
+
 router.put('/:id',
     authenticate,
-    isAdmin, // Solo los administradores pueden editar datos de otros usuarios
+    // Clientes: solo administradores (como antes). Equipo: permiso "usuarios.gestionar" (se valida en el controlador)
+    cargarPermisos,
     param('id').isMongoId().withMessage('El formato del ID de usuario es inválido'),
     body('nombre').optional().notEmpty().withMessage('El nombre no puede quedar vacío'),
     body('apellidos').optional().isString(),
@@ -65,16 +78,18 @@ router.put('/:id',
 
 router.put('/:id/role',
     authenticate,
-    isAdmin, 
+    requirePermiso('usuarios.gestionar'),
     param('id').isMongoId().withMessage('El formato del ID de usuario es inválido'),
     body('rol').isIn(['cliente', 'administrador', 'vendedor', 'colaborador']).withMessage('El rol proporcionado no es válido'),
+    body('rolPersonalizado').optional({ nullable: true }).isMongoId().withMessage('El rol personalizado no es válido'),
     handleInputErrors,
     UsersController.changeUserRole
 );
 
 router.delete('/:id',
     authenticate,
-    isAdmin,
+    // Clientes: solo administradores (como antes). Equipo: permiso "usuarios.gestionar" (se valida en el controlador)
+    cargarPermisos,
     param('id').isMongoId().withMessage('El formato del ID de usuario es inválido'),
     handleInputErrors,
     UsersController.removeUser

@@ -17,6 +17,11 @@ export interface IUser extends Document {
     googleId?: string;
     isActive?: boolean;
     deletedAt?: Date | null;
+    /**
+     * Rol personalizado (modules/roles). Opcional: si no existe, el usuario tiene los
+     * permisos por defecto de su "rol". No requiere migrar usuarios existentes.
+     */
+    rolPersonalizado?: mongoose.Types.ObjectId | null;
 }
 
 const userSchema = new Schema<IUser>(
@@ -48,6 +53,7 @@ const userSchema = new Schema<IUser>(
             required: false,
             default: null,
         },
+        rolPersonalizado: { type: Schema.Types.ObjectId, ref: 'Rol', required: false },
     },
     {
         timestamps: true,

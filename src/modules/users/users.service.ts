@@ -10,6 +10,11 @@ import {
     ISyncCheckoutProfileInput,
 } from './users.interfaces';
 import { checkPassword, hashPassword } from '../../utils/auth';
+import { textoARegex } from '../../utils/query';
+import { rolesService } from '../roles/roles.service';
+import Rol from '../roles/roles.model';
+import { PERMISOS_POR_DEFECTO, LISTA_PERMISOS, Permiso, RolBase } from '../roles/roles.permisos';
+import { IActorEquipo, IAsignacionRol } from './users.interfaces';
 
 export class UsersService {
     static async getAllActive(query: IGetUsersQuery): Promise<IPaginatedUsersResponse> {
@@ -22,21 +27,18 @@ export class UsersService {
             deletedAt: null,
         };
 
-        if (query.nombre) {
-            searchConditions.nombre = { $regex: new RegExp(query.nombre, 'i') };
-        }
+        // Texto escapado: un "(" o un patrón costoso ya no rompe ni bloquea la búsqueda
+        const nombre = textoARegex(query.nombre);
+        const email = textoARegex(query.email);
+        const telefono = textoARegex(query.telefono);
+        const numeroDocumento = textoARegex(query.numeroDocumento);
+        if (nombre) searchConditions.nombre = nombre;
+        if (email) searchConditions.email = email;
+        if (telefono) searchConditions.telefono = telefono;
+        if (numeroDocumento) searchConditions.numeroDocumento = numeroDocumento;
 
-        if (query.email) {
-            searchConditions.email = { $regex: new RegExp(query.email, 'i') };
-        }
-
-        if (query.telefono) {
-            searchConditions.telefono = { $regex: new RegExp(query.telefono, 'i') };
-        }
-
-        if (query.numeroDocumento) {
-            searchConditions.numeroDocumento = { $regex: new RegExp(query.numeroDocumento, 'i') };
-        }
+        if (query.tipo === 'equipo') searchConditions.rol = { $ne: 'cliente' };
+        if (query.tipo === 'clientes') searchConditions.rol = 'cliente';
 
         const [totalUsers, users] = await Promise.all([
             User.countDocuments(searchConditions),
@@ -44,6 +46,7 @@ export class UsersService {
                 .skip(skip)
                 .limit(limit)
                 .select('-password')
+                .populate('rolPersonalizado', 'nombre rolBase')
                 .sort({ createdAt: -1 })
                 .lean(),
         ]);
@@ -165,6 +168,87 @@ export class UsersService {
         }
 
         return updatedUser;
+    }
+
+    // ─── EQUIPO (roles y permisos) ───────────────────────────────────────────
+
+    /** Permisos que otorga una asignación (rol personalizado o rol por defecto) */
+    private static async permisosDeAsignacion(asignacion: IAsignacionRol): Promise<{ rol: UserRole; rolPersonalizado: Types.ObjectId | null; permisos: Permiso[] }> {
+        if (asignacion.rolPersonalizado) {
+            if (!Types.ObjectId.isValid(asignacion.rolPersonalizado)) throw new AppError('Rol no válido', 400);
+            const rol = await Rol.findById(asignacion.rolPersonalizado).lean();
+            if (!rol) throw new AppError('El rol seleccionado no existe', 404);
+            return { rol: rol.rolBase, rolPersonalizado: rol._id as Types.ObjectId, permisos: rol.permisos };
+        }
+        return {
+            rol: asignacion.rol,
+            rolPersonalizado: null,
+            permisos: PERMISOS_POR_DEFECTO[asignacion.rol as RolBase | 'cliente'] ?? [],
+        };
+    }
+
+    /** Administrador con acceso completo: rol administrador y todos los permisos */
+    private static async esAdminCompleto(usuario: { rol?: string; rolPersonalizado?: unknown }): Promise<boolean> {
+        if (usuario.rol !== 'administrador') return false;
+        const permisos = await rolesService.permisosDe(usuario);
+        return LISTA_PERMISOS.every((p) => permisos.includes(p));
+    }
+
+    /**
+     * Reglas para gestionar a otro miembro del equipo:
+     * no a uno mismo y no a alguien con permisos que el actor no tiene.
+     */
+    static async asegurarPuedeGestionar(actor: IActorEquipo, targetId: string): Promise<IUser> {
+        if (!Types.ObjectId.isValid(targetId)) throw new AppError('El formato del ID de usuario es inválido', 400);
+        if (String(actor.id) === String(targetId)) {
+            throw new AppError('No puedes modificar tu propia cuenta desde la gestión del equipo.', 400);
+        }
+        const target = await User.findOne({ _id: targetId, isActive: true }).select('-password');
+        if (!target) throw new AppError('Usuario no encontrado o inactivo', 404);
+        const permisosTarget = await rolesService.permisosDe(target);
+        if (permisosTarget.some((p) => !actor.permisos.includes(p))) {
+            throw new AppError('No puedes gestionar a un usuario con más permisos que tú.', 403);
+        }
+        return target;
+    }
+
+    /** Asigna rol (o rol personalizado) a un usuario. Pasar a "cliente" lo quita del equipo. */
+    static async asignarRol(targetId: string, asignacion: IAsignacionRol, actor: IActorEquipo): Promise<IUser> {
+        const target = await this.asegurarPuedeGestionar(actor, targetId);
+        const destino = await this.permisosDeAsignacion(asignacion);
+        rolesService.asegurarSinEscalada(actor.permisos, destino.permisos);
+
+        // Siempre debe quedar al menos un administrador con acceso completo
+        if (await this.esAdminCompleto(target)) {
+            const quedaraCompleto = destino.rol === 'administrador' && LISTA_PERMISOS.every((p) => destino.permisos.includes(p));
+            if (!quedaraCompleto) {
+                const otros = await User.find({ _id: { $ne: target._id }, rol: 'administrador', isActive: true, deletedAt: null })
+                    .select('rol rolPersonalizado')
+                    .lean();
+                const hayOtro = (await Promise.all(otros.map((u) => this.esAdminCompleto(u)))).some(Boolean);
+                if (!hayOtro) {
+                    throw new AppError('Debe quedar al menos un administrador con acceso completo.', 400);
+                }
+            }
+        }
+
+        target.rol = destino.rol;
+        target.rolPersonalizado = destino.rolPersonalizado;
+        await target.save();
+        return target;
+    }
+
+    /** Agrega al equipo una cuenta ya registrada (se busca por correo). No maneja contraseñas. */
+    static async agregarAlEquipo(email: string, asignacion: IAsignacionRol, actor: IActorEquipo): Promise<IUser> {
+        if (asignacion.rol === 'cliente' && !asignacion.rolPersonalizado) {
+            throw new AppError('Elige un rol del equipo.', 400);
+        }
+        const usuario = await User.findOne({ email: email.trim().toLowerCase(), isActive: true, deletedAt: null }).select('_id rol');
+        if (!usuario) {
+            throw new AppError('No hay una cuenta activa con ese correo. La persona debe registrarse primero en la tienda.', 404);
+        }
+        if (usuario.rol !== 'cliente') throw new AppError('Esa cuenta ya es parte del equipo.', 409);
+        return this.asignarRol(String(usuario._id), asignacion, actor);
     }
 
     static async softDeleteUser(id: string): Promise<void> {

@@ -4,23 +4,24 @@ import { Router } from 'express';
 import { inventoryController } from './inventory.controller';
 import { ajustarStockSchema, listarMovimientosSchema, listarStockSchema } from './inventory.schema';
 import { validateSchema } from '../../middleware/validate.middleware';
-import { authenticate, isAdmin, isAdminOrVendedor } from '../../middleware/auth.middleware';
+import { authenticate } from '../../middleware/auth.middleware';
+import { requirePermiso } from '../../middleware/permisos.middleware';
 
 const router = Router();
 
 router.use(authenticate);
 
-// Consulta: administradores y vendedores
-router.get('/stock', isAdminOrVendedor, validateSchema(listarStockSchema), inventoryController.listarStock);
+// Consulta: "inventario.ver" (por defecto administradores y vendedores)
+router.get('/stock', requirePermiso('inventario.ver'), validateSchema(listarStockSchema), inventoryController.listarStock);
 router.get(
   '/movimientos',
-  isAdminOrVendedor,
+  requirePermiso('inventario.ver'),
   validateSchema(listarMovimientosSchema),
   inventoryController.listarMovimientos
 );
 
-// Modificación: solo administradores
-router.post('/ajustes', isAdmin, validateSchema(ajustarStockSchema), inventoryController.ajustarStock);
-router.post('/recalcular-totales', isAdmin, inventoryController.recalcularTotales);
+// Modificación: "inventario.ajustar" (por defecto, solo administradores)
+router.post('/ajustes', requirePermiso('inventario.ajustar'), validateSchema(ajustarStockSchema), inventoryController.ajustarStock);
+router.post('/recalcular-totales', requirePermiso('inventario.ajustar'), inventoryController.recalcularTotales);
 
 export default router;

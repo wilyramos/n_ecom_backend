@@ -4,7 +4,8 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { configuracionService } from './configuracion.service';
 import { validateSchema } from '../../middleware/validate.middleware';
-import { authenticate, isAdmin } from '../../middleware/auth.middleware';
+import { authenticate } from '../../middleware/auth.middleware';
+import { requirePermiso } from '../../middleware/permisos.middleware';
 import { CLAVES_METODO_PAGO, MAX_LOGOS_PAGO } from './configuracion.model';
 
 const router = Router();
@@ -74,11 +75,11 @@ router.get('/pagos', async (_req: Request, res: Response, next: NextFunction) =>
   }
 });
 
-// Solo administrador
+// Permiso "configuracion.pagos" (por defecto, solo administradores, como antes)
 router.put(
   '/pagos',
   authenticate,
-  isAdmin,
+  requirePermiso('configuracion.pagos'),
   validateSchema(actualizarPagosSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {

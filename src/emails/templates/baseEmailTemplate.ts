@@ -161,9 +161,6 @@ export function baseEmailTemplate({ title, content, preheader, eyebrow, cta }: E
                 <img src="${MARCA.logoClaro}" width="190" alt="Neoshop Importaciones"
                      style="display:block; width:190px; max-width:190px; height:auto; margin:0 auto; color:${MARCA.blanco}; font-family:${MARCA.fuente}; font-size:22px; font-weight:700;" />
               </a>
-              <p style="margin:14px 0 0; font-family:${MARCA.fuente}; font-size:12px; letter-spacing:2px; text-transform:uppercase; color:${MARCA.gris};">
-                Especialistas en Apple
-              </p>
             </td>
           </tr>
 

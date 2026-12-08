@@ -14,7 +14,7 @@ export class AuthEmailResend {
                     <p style="color: #a0a0a0;">Explora nuestro catálogo y descubre los mejores productos importados. Si tienes alguna pregunta, nuestro equipo de soporte está listo para ayudarte.</p>
                     
                     <div style="text-align: center; margin: 35px 0;">
-                        <a href="${process.env.FRONTEND_URL}" style="background-color: #171411; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block; font-size: 15px;">Explorar Tienda</a>
+                        <a href="${process.env.FRONTEND_URL}" style="background-color: #171411; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 980px; font-weight: 600; display: inline-block; font-size: 15px;">Explorar Tienda</a>
                     </div>
                     
                     <p style="color: #a0a0a0;">Saludos,<br/><strong style="color: #171411;">El equipo de neoshop</strong></p>
@@ -46,7 +46,7 @@ export class AuthEmailResend {
                     <p style="color: #171411;">Hemos recibido una solicitud para restablecer tu contraseña en tu cuenta de neoshop.</p>
                     
                     <div style="text-align: center; margin: 35px 0;">
-                        <a href="${resetLink}" style="background-color: #171411; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block; font-size: 15px;">Restablecer mi contraseña</a>
+                        <a href="${resetLink}" style="background-color: #171411; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 980px; font-weight: 600; display: inline-block; font-size: 15px;">Restablecer mi contraseña</a>
                     </div>
                     
                     <div style="background-color: #ffffff; padding: 15px; border-radius: 6px; margin-bottom: 20px; border: 1px solid #a0a0a0;">
@@ -88,7 +88,7 @@ export class AuthEmailResend {
                     <p style="color: #a0a0a0;">Ya puedes iniciar sesión en tu cuenta utilizando tu nueva contraseña de acceso.</p>
                     
                     <div style="text-align: center; margin: 35px 0;">
-                        <a href="${process.env.FRONTEND_URL}/auth/login" style="background-color: #171411; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block; font-size: 15px;">Iniciar sesión ahora</a>
+                        <a href="${process.env.FRONTEND_URL}/auth/login" style="background-color: #171411; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 980px; font-weight: 600; display: inline-block; font-size: 15px;">Iniciar sesión ahora</a>
                     </div>
 
                     <p style="font-size: 14px; color: #a0a0a0;">Si no realizaste esta acción, por favor contacta a soporte de inmediato.</p>

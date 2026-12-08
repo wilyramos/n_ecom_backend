@@ -112,6 +112,7 @@ export const crearPedidoSchema = z.object({
       gatewayOrderId: z.string().optional(),
       paymentCode: z.string().optional(),
     }),
+    // Se acepta por compatibilidad, pero el servidor lo ignora (ver COSTO_ENVIO en pedido.service)
     shippingCost: z.number().nonnegative().default(0),
     currency: z.string().default('PEN'),
     // Código de cupón opcional; el descuento se recalcula en servidor

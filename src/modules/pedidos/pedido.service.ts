@@ -23,6 +23,12 @@ import { cuponService } from '../cupon/cupon.service';
 import { verificarPreciosContraBD } from './pedido-precios';
 import { configuracionService } from '../configuracion/configuracion.service';
 
+/**
+ * Costo de envío que se cobra en cada pedido. Hoy el envío es gratis a todo el Perú.
+ * Lo fija el servidor: el "shippingCost" que manda el cliente se ignora.
+ */
+const COSTO_ENVIO = 0;
+
 // Descuento fijo por unidad de iPhone al pagar en efectivo/transferencia
 const CASH_DISCOUNT_IPHONE = 100;
 const CASH_PROVIDER = 'efectivo';
@@ -280,7 +286,7 @@ export class PedidoService {
 
     const { subtotal, igv, shippingCost, recargoFinanciero, totalPrice } = this.calcularTotales(
       data.items,
-      data.shippingCost,
+      COSTO_ENVIO,
       data.payment.provider,
       descuentoEfectivo,
       descuentoCupon,

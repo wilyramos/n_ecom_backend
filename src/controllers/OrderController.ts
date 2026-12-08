@@ -49,11 +49,13 @@ export class OrderController {
                 customerProfile,
                 items,
                 subtotal,
-                shippingCost,
                 totalPrice,
                 shippingAddress,
                 currency = 'PEN'
             } = req.body;
+
+            // Envío gratis: no se confía en el costo que manda el cliente
+            const shippingCost = 0;
 
             if (!customerProfile) {
                 await session.abortTransaction();

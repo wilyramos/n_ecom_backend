@@ -60,6 +60,11 @@ export const PERMISOS = {
     nombre: 'Ajustar stock',
     descripcion: 'Entradas, salidas, conteos y recálculo de totales.',
   },
+  'resenas.gestionar': {
+    grupo: 'Página principal',
+    nombre: 'Comentarios de Google',
+    descripcion: 'Importar comentarios de Google y elegir cuáles se muestran en la portada.',
+  },
 } as const;
 
 export type Permiso = keyof typeof PERMISOS;

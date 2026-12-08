@@ -2,7 +2,7 @@
 
 import { FilterQuery, UpdateQuery, Types } from 'mongoose';
 import slugify from 'slugify';
-import { Section, ISection, ISectionBlock } from './section.model';
+import { Section, ISection, ISectionBlock, MAX_BLOQUES_SECCION } from './section.model';
 import { AppError } from '../../utils/AppError';
 import { buildPagination } from '../../utils/pagination';
 import { IRespuestaSeccionesPaginadas, ISeccionesFiltrosAdmin } from './section.interfaces';
@@ -107,6 +107,13 @@ export class SectionService {
 
         sectionData.slug = await this.generateUniqueSlug(sectionData.title);
 
+        // Ajustes vacíos = valor por defecto (no se guardan)
+        if (sectionData.settings) {
+            sectionData.settings = Object.fromEntries(
+                Object.entries(sectionData.settings).filter(([, v]) => v !== '' && v !== null && v !== undefined)
+            ) as ISection['settings'];
+        }
+
         if (sectionData.type === 'rich_text') {
             sectionData.blocks = [];
         } else {
@@ -142,26 +149,33 @@ export class SectionService {
         if (!updateData.$unset) updateData.$unset = {};
 
         if (updateData.type === 'rich_text') {
+            // (Antes también se hacía $unset de "blocks" junto con blocks = [], y Mongo rechaza
+            // modificar y borrar el mismo campo en una operación.)
             updateData.blocks = [];
-            updateData.$unset.blocks = "";
         } else {
             this.sanitizeAndValidateBlocks(updateData.type, updateData.blocks);
-
-            // Si el cliente envía el objeto "settings", lo aplanamos a la raíz usando notación de puntos
-            // Esto evita el conflicto atómico de modificar "settings" y hacer $unset en "settings.bodyText"
-            if (updateData.settings) {
-                if (updateData.settings.gridColumns !== undefined) {
-                    updateData["settings.gridColumns"] = updateData.settings.gridColumns;
-                }
-                if (updateData.settings.showTitle !== undefined) {
-                    updateData["settings.showTitle"] = updateData.settings.showTitle;
-                }
-                delete updateData.settings; // Eliminamos el objeto agrupado para evitar colisiones
-            }
-
-            // Removemos de forma segura la propiedad obsoleta en la base de datos
-            updateData.$unset["settings.bodyText"] = "";
         }
+
+        // "settings" se aplana a notación de puntos: así se actualiza cada ajuste por separado
+        // y un ajuste vacío ("" / null) se borra para volver al valor por defecto.
+        if (updateData.settings) {
+            const settings = updateData.settings as Record<string, unknown>;
+            for (const [clave, valor] of Object.entries(settings)) {
+                if (clave === 'bodyText' && updateData.type !== 'rich_text') continue;
+                if (valor === undefined) continue;
+                if (valor === '' || valor === null) {
+                    updateData.$unset[`settings.${clave}`] = '';
+                } else {
+                    updateData[`settings.${clave}`] = valor;
+                }
+            }
+            delete updateData.settings;
+        }
+
+        if (updateData.type !== 'rich_text') {
+            updateData.$unset['settings.bodyText'] = '';
+        }
+        if (Object.keys(updateData.$unset).length === 0) delete updateData.$unset;
 
         const updatedSection = await Section.findByIdAndUpdate(
             id,
@@ -180,12 +194,10 @@ export class SectionService {
     }
 
     private sanitizeAndValidateBlocks(type: string | undefined, blocks: ISectionBlock[] | undefined): void {
-        console.log("-> Dentro de sanitizeAndValidateBlocks. Bloques recibidos:", blocks?.length || 0);
         if (!blocks || !Array.isArray(blocks)) return;
 
-        if (blocks.length > 8) {
-            console.log("❌ Error: Exceso de bloques detectado en service:", blocks.length);
-            throw new AppError('Operación denegada. La sección no puede contener más de 8 bloques de contenido.', 400);
+        if (blocks.length > MAX_BLOQUES_SECCION) {
+            throw new AppError(`La sección no puede contener más de ${MAX_BLOQUES_SECCION} bloques de contenido.`, 400);
         }
 
         for (const [index, block] of blocks.entries()) {
@@ -205,7 +217,6 @@ export class SectionService {
                 throw new AppError(`El bloque #${index + 1} de la grilla de imágenes requiere subir una miniatura válida.`, 400);
             }
         }
-        console.log("-> sanitizeAndValidateBlocks completado con éxito.");
     }
 
     /**

@@ -3,7 +3,24 @@
 import { Request, Response, NextFunction } from 'express';
 import { exportarPedidosCsv } from './pedido.csv';
 import { PedidoService } from './pedido.service';
-import { EstadoPedido } from './pedido.model';
+import { EstadoPedido, IPedido } from './pedido.model';
+
+/**
+ * Respuestas para el cliente o públicas: de las devoluciones solo se muestra qué volvió
+ * y cuánto se reembolsó; el motivo, la referencia y quién la registró son internos.
+ */
+const sinDatosInternos = (pedido: IPedido | null) => {
+  if (!pedido) return pedido;
+  const obj: any = typeof (pedido as any).toObject === 'function' ? (pedido as any).toObject() : pedido;
+  if (Array.isArray(obj.devoluciones)) {
+    obj.devoluciones = obj.devoluciones.map((d: any) => ({
+      items: (d.items ?? []).map((it: any) => ({ indice: it.indice, nombre: it.nombre, quantity: it.quantity })),
+      reembolso: d.reembolso ? { monto: d.reembolso.monto, medio: d.reembolso.medio, fecha: d.reembolso.fecha } : undefined,
+      createdAt: d.createdAt,
+    }));
+  }
+  return obj;
+};
 import { IPedidoQueryParams } from './pedido.interfaces';
 
 export class PedidoController {
@@ -77,7 +94,7 @@ export class PedidoController {
 
       res.status(200).json({
         success: true,
-        data: pedido,
+        data: isAdmin ? pedido : sinDatosInternos(pedido),
       });
     } catch (error) {
       next(error);
@@ -102,7 +119,7 @@ export class PedidoController {
 
       res.status(200).json({
         success: true,
-        data: pedido,
+        data: sinDatosInternos(pedido as IPedido),
       });
     } catch (error: any) {
       const statusCode = error.statusCode || 404;
@@ -130,7 +147,7 @@ export class PedidoController {
 
       res.status(200).json({
         success: true,
-        data: pedidos,
+        data: Array.isArray(pedidos) ? pedidos.map((p: any) => sinDatosInternos(p)) : pedidos,
       });
     } catch (error) {
       next(error);
@@ -233,7 +250,23 @@ export class PedidoController {
     }
   };
 
- actualizarEstadoPedido = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  registrarDevolucion = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { id } = req.params;
+      const adminId = req.user?._id?.toString() || req.user?.id;
+      const pedido = await this.pedidoService.registrarDevolucion(id, req.body, adminId);
+
+      res.status(201).json({
+        success: true,
+        message: 'Devolución registrada correctamente.',
+        data: pedido,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  actualizarEstadoPedido = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { id } = req.params;
       const { status } = req.body;

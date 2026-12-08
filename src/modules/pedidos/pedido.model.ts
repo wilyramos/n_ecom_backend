@@ -99,6 +99,43 @@ export interface IInfoPago {
   gatewayData?: Record<string, any>;
 }
 
+/** Medio por el que se devolvió el dinero al cliente */
+export enum MedioReembolso {
+  PASARELA = 'pasarela',
+  TRANSFERENCIA = 'transferencia',
+  EFECTIVO = 'efectivo',
+  YAPE_PLIN = 'yape_plin',
+  OTRO = 'otro',
+}
+
+export interface IItemDevolucion {
+  /** Posición del ítem en pedido.items */
+  indice: number;
+  productId: Types.ObjectId;
+  variantId?: Types.ObjectId;
+  nombre: string;
+  quantity: number;
+  /** false si el producto volvió dañado/abierto y no se puede vender */
+  reponerStock: boolean;
+}
+
+export interface IReembolso {
+  monto: number;
+  medio: MedioReembolso;
+  fecha: Date;
+  /** N.° de operación, voucher, etc. */
+  referencia?: string;
+}
+
+export interface IDevolucion {
+  _id?: Types.ObjectId;
+  items: IItemDevolucion[];
+  motivo: string;
+  reembolso?: IReembolso;
+  registradoPor?: Types.ObjectId | any;
+  createdAt: Date;
+}
+
 export interface IHistorialEstado {
   status: EstadoPedido;
   changedAt: Date;
@@ -129,6 +166,8 @@ export interface IPedido extends Document {
 
   status: EstadoPedido;
   statusHistory: IHistorialEstado[];
+  /** Devoluciones registradas desde el panel (parciales o totales) */
+  devoluciones: IDevolucion[];
   shippingAddress: IDireccionEnvio;
   payment: IInfoPago;
   createdAt: Date;
@@ -232,6 +271,36 @@ const historialEstadoSchema = new Schema<IHistorialEstado>(
   { _id: false }
 );
 
+const itemDevolucionSchema = new Schema<IItemDevolucion>(
+  {
+    indice: { type: Number, required: true, min: 0 },
+    productId: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
+    variantId: { type: Schema.Types.ObjectId },
+    nombre: { type: String, required: true },
+    quantity: { type: Number, required: true, min: 1 },
+    reponerStock: { type: Boolean, required: true },
+  },
+  { _id: false }
+);
+
+const reembolsoSchema = new Schema<IReembolso>(
+  {
+    monto: { type: Number, required: true, min: 0 },
+    medio: { type: String, enum: Object.values(MedioReembolso), required: true },
+    fecha: { type: Date, required: true },
+    referencia: { type: String, trim: true },
+  },
+  { _id: false }
+);
+
+const devolucionSchema = new Schema<IDevolucion>({
+  items: { type: [itemDevolucionSchema], default: [] },
+  motivo: { type: String, required: true, trim: true },
+  reembolso: { type: reembolsoSchema, required: false },
+  registradoPor: { type: Schema.Types.ObjectId, ref: 'User' },
+  createdAt: { type: Date, default: Date.now },
+});
+
 // ─── Schema principal ─────────────────────────────────────────────────────────
 
 const pedidoSchema = new Schema<IPedido>(
@@ -264,6 +333,7 @@ const pedidoSchema = new Schema<IPedido>(
 
     status: { type: String, enum: Object.values(EstadoPedido), default: EstadoPedido.AWAITING_PAYMENT },
     statusHistory: { type: [historialEstadoSchema], default: [] },
+    devoluciones: { type: [devolucionSchema], default: [] },
     shippingAddress: { type: direccionEnvioSchema, required: true },
     payment: { type: infoPagoSchema, required: true },
   },

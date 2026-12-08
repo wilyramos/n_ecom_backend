@@ -1,8 +1,8 @@
 // File: backend/src/modules/pedidos/pedido.service.ts
 
-import Pedido, { IPedido, EstadoPedido, EstadoPago } from './pedido.model';
+import Pedido, { IPedido, EstadoPedido, EstadoPago, IDevolucion, IItemDevolucion, MedioReembolso } from './pedido.model';
 import { UsersService } from '../users/users.service';
-import { CrearPedidoInput } from './pedido.schema';
+import { CrearPedidoInput, RegistrarDevolucionInput } from './pedido.schema';
 import { Counter } from '../../models/Counter';
 import {
   IPedidoQueryParams,
@@ -16,6 +16,7 @@ import { PaymentGatewayFactory } from './gateways/payment-gateway.factory';
 import { OrderEmail } from '../../emails/OrderEmailResend';
 import { InventoryService } from '../inventory/inventory.service';
 import { IContextoMovimiento } from '../inventory/inventory.interfaces';
+import { TipoMovimiento } from '../inventory/inventory.model';
 import { AppError } from '../../utils/AppError';
 import { textoARegex } from '../../utils/query';
 import Product from '../../models/Product';
@@ -66,6 +67,41 @@ export class PedidoService {
         codigo: pedido.codigoPedido || pedido.orderNumber,
       },
     };
+  }
+
+  /** Unidades de cada ítem que ya volvieron al stock por devoluciones (clave: índice en pedido.items) */
+  private unidadesRepuestasPorDevolucion(pedido: IPedido): Map<number, number> {
+    const mapa = new Map<number, number>();
+    for (const dev of pedido.devoluciones ?? []) {
+      for (const it of dev.items) {
+        if (it.reponerStock) mapa.set(it.indice, (mapa.get(it.indice) ?? 0) + it.quantity);
+      }
+    }
+    return mapa;
+  }
+
+  /** Unidades devueltas de cada ítem (vuelvan o no al stock) */
+  private unidadesDevueltas(pedido: IPedido): Map<number, number> {
+    const mapa = new Map<number, number>();
+    for (const dev of pedido.devoluciones ?? []) {
+      for (const it of dev.items) mapa.set(it.indice, (mapa.get(it.indice) ?? 0) + it.quantity);
+    }
+    return mapa;
+  }
+
+  /**
+   * Ítems a reponer al cancelar: lo comprado menos lo que ya se repuso por devoluciones
+   * (evita sumar dos veces el mismo stock).
+   */
+  private itemsPorReponerAlCancelar(pedido: IPedido) {
+    const repuestas = this.unidadesRepuestasPorDevolucion(pedido);
+    return pedido.items
+      .map((item, indice) => ({
+        productId: item.productId,
+        variantId: item.variantId,
+        quantity: item.quantity - (repuestas.get(indice) ?? 0),
+      }))
+      .filter((item) => item.quantity > 0);
   }
 
   private async generarNumeroPedido(): Promise<string> {
@@ -419,7 +455,7 @@ export class PedidoService {
     await pedido.save();
 
     if (pagoPreviamenteAprobado) {
-      await InventoryService.reponerStockItems(pedido.items, this.contextoInventario(pedido));
+      await InventoryService.reponerStockItems(this.itemsPorReponerAlCancelar(pedido), this.contextoInventario(pedido));
       console.log(`📦 [Inventario] Stock repuesto para pedido cancelado #${pedido.codigoPedido || pedido.orderNumber}`);
     }
   }
@@ -604,7 +640,8 @@ export class PedidoService {
 
     const pedido = await Pedido.findOne(filtro)
       .populate('user', 'nombre email')
-      .populate('statusHistory.changedBy', 'nombre apellidos');
+      .populate('statusHistory.changedBy', 'nombre apellidos')
+      .populate('devoluciones.registradoPor', 'nombre apellidos');
 
     if (!pedido) {
       throw new AppError(`No se encontró el pedido: ${pedidoId}`, 404);
@@ -849,7 +886,7 @@ export class PedidoService {
       nuevoEstado === EstadoPedido.CANCELED &&
       estadoAnterior !== EstadoPedido.CANCELED
     ) {
-      await InventoryService.reponerStockItems(pedido.items, this.contextoInventario(pedido));
+      await InventoryService.reponerStockItems(this.itemsPorReponerAlCancelar(pedido), this.contextoInventario(pedido));
       console.log(`📦 [Inventario] Stock reabastecido para la orden cancelada #${pedido.codigoPedido || pedido.orderNumber}`);
     }
 
@@ -873,6 +910,116 @@ export class PedidoService {
     }
 
     return pedidoActualizado;
+  }
+
+  /**
+   * Devolución parcial o total de un pedido pagado (también entregado).
+   * Repone el stock de lo que vuelve en buen estado, registra el reembolso y,
+   * si se devolvió todo lo cobrado, marca el pago como reembolsado.
+   * El estado logístico del pedido no cambia.
+   */
+  async registrarDevolucion(
+    pedidoId: string,
+    input: RegistrarDevolucionInput,
+    adminId?: string
+  ): Promise<IPedido> {
+    const pedido = await Pedido.findById(pedidoId);
+    if (!pedido) throw new AppError('Pedido no encontrado', 404);
+
+    const ESTADOS_CON_DEVOLUCION = [EstadoPedido.PROCESSING, EstadoPedido.SHIPPED, EstadoPedido.DELIVERED];
+    if (!ESTADOS_CON_DEVOLUCION.includes(pedido.status)) {
+      throw new AppError(
+        pedido.status === EstadoPedido.CANCELED
+          ? 'El pedido está cancelado: su stock ya se repuso.'
+          : 'Solo se pueden registrar devoluciones de pedidos pagados (en preparación, enviados o entregados).',
+        400
+      );
+    }
+    if (pedido.payment.status !== EstadoPago.APPROVED) {
+      throw new AppError('El pago de este pedido no está aprobado (o ya fue reembolsado por completo).', 400);
+    }
+
+    // ─── Ítems: no se puede devolver más de lo comprado (contando devoluciones anteriores) ───
+    const devueltas = this.unidadesDevueltas(pedido);
+    const pedidas = new Map<number, number>();
+    for (const it of input.items) pedidas.set(it.indice, (pedidas.get(it.indice) ?? 0) + it.quantity);
+
+    const itemsDevolucion: IItemDevolucion[] = input.items.map((it) => {
+      const original = pedido.items[it.indice];
+      if (!original) throw new AppError('Uno de los productos no pertenece al pedido.', 400);
+      const disponible = original.quantity - (devueltas.get(it.indice) ?? 0);
+      if ((pedidas.get(it.indice) ?? 0) > disponible) {
+        throw new AppError(
+          `"${original.nombre}": solo quedan ${disponible} unidad(es) por devolver.`,
+          400
+        );
+      }
+      return {
+        indice: it.indice,
+        productId: original.productId,
+        variantId: original.variantId,
+        nombre: original.nombre,
+        quantity: it.quantity,
+        reponerStock: it.reponerStock,
+      };
+    });
+
+    // ─── Reembolso: no más de lo cobrado menos lo ya reembolsado ───
+    const yaReembolsado = (pedido.devoluciones ?? []).reduce((acc, d) => acc + (d.reembolso?.monto ?? 0), 0);
+    const maxReembolso = Number((pedido.totalPrice - yaReembolsado).toFixed(2));
+    if (input.reembolso && input.reembolso.monto > maxReembolso + 0.001) {
+      throw new AppError(`El reembolso no puede superar S/ ${maxReembolso.toFixed(2)} (lo cobrado menos lo ya reembolsado).`, 400);
+    }
+
+    const devolucion: IDevolucion = {
+      items: itemsDevolucion,
+      motivo: input.motivo,
+      reembolso: input.reembolso
+        ? {
+            monto: Number(input.reembolso.monto.toFixed(2)),
+            medio: input.reembolso.medio as MedioReembolso,
+            fecha: input.reembolso.fecha ?? new Date(),
+            referencia: input.reembolso.referencia || undefined,
+          }
+        : undefined,
+      registradoPor: adminId ? new Types.ObjectId(adminId) : undefined,
+      createdAt: new Date(),
+    };
+
+    pedido.devoluciones.push(devolucion);
+    const totalReembolsado = yaReembolsado + (devolucion.reembolso?.monto ?? 0);
+    if (totalReembolsado >= pedido.totalPrice - 0.001) {
+      pedido.payment.status = EstadoPago.REFUNDED;
+    }
+
+    // Control de concurrencia: si otro usuario registró una devolución al mismo tiempo,
+    // save() falla con VersionError y no se repone stock dos veces.
+    pedido.increment();
+    try {
+      await pedido.save();
+    } catch (error: any) {
+      if (error?.name === 'VersionError') {
+        throw new AppError('El pedido cambió mientras registrabas la devolución. Recarga e inténtalo de nuevo.', 409);
+      }
+      throw error;
+    }
+
+    const aReponer = itemsDevolucion
+      .filter((it) => it.reponerStock)
+      .map((it) => ({ productId: it.productId, variantId: it.variantId, quantity: it.quantity }));
+    if (aReponer.length > 0) {
+      await InventoryService.reponerStockItems(
+        aReponer,
+        { ...this.contextoInventario(pedido), motivo: input.motivo, usuarioId: adminId },
+        TipoMovimiento.DEVOLUCION_ONLINE
+      );
+    }
+
+    await pedido.populate([
+      { path: 'statusHistory.changedBy', select: 'nombre apellidos' },
+      { path: 'devoluciones.registradoPor', select: 'nombre apellidos' },
+    ]);
+    return pedido;
   }
 
   async expirarOrdenesPendientesPowerpay(): Promise<number> {
@@ -920,7 +1067,7 @@ export class PedidoService {
       await pedido.save();
 
       if (pagoHabiaSidoAprobado) {
-        await InventoryService.reponerStockItems(pedido.items, this.contextoInventario(pedido));
+        await InventoryService.reponerStockItems(this.itemsPorReponerAlCancelar(pedido), this.contextoInventario(pedido));
       }
     }
 

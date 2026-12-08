@@ -7,6 +7,7 @@ export enum TipoMovimiento {
   STOCK_INICIAL = 'stock_inicial',
   VENTA_ONLINE = 'venta_online',
   CANCELACION_ONLINE = 'cancelacion_online',
+  DEVOLUCION_ONLINE = 'devolucion_online',
   VENTA_POS = 'venta_pos',
   DEVOLUCION_POS = 'devolucion_pos',
   COMPRA = 'compra',

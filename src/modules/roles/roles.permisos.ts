@@ -45,6 +45,11 @@ export const PERMISOS = {
     nombre: 'Exportar pedidos',
     descripcion: 'Descargar pedidos en CSV (incluye datos de clientes).',
   },
+  'pedidos.devoluciones': {
+    grupo: 'Pedidos',
+    nombre: 'Registrar devoluciones',
+    descripcion: 'Devolver productos de un pedido, reponer stock y registrar reembolsos.',
+  },
   'inventario.ver': {
     grupo: 'Inventario',
     nombre: 'Ver inventario',
@@ -54,6 +59,11 @@ export const PERMISOS = {
     grupo: 'Inventario',
     nombre: 'Ajustar stock',
     descripcion: 'Entradas, salidas, conteos y recálculo de totales.',
+  },
+  'resenas.gestionar': {
+    grupo: 'Página principal',
+    nombre: 'Comentarios de Google',
+    descripcion: 'Importar comentarios de Google y elegir cuáles se muestran en la portada.',
   },
 } as const;
 

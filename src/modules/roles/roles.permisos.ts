@@ -65,6 +65,11 @@ export const PERMISOS = {
     nombre: 'Comentarios de Google',
     descripcion: 'Importar comentarios de Google y elegir cuáles se muestran en la portada.',
   },
+  'correos.gestionar': {
+    grupo: 'Marketing',
+    nombre: 'Correos de marketing',
+    descripcion: 'Crear correos, ver su vista previa y enviarse pruebas.',
+  },
 } as const;
 
 export type Permiso = keyof typeof PERMISOS;

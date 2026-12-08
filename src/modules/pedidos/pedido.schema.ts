@@ -1,7 +1,7 @@
 // File: backend/src/modules/pedidos/pedido.schema.ts
 
 import { z } from 'zod';
-import { TipoDocumento, TipoComprobante, EstadoPedido } from './pedido.model';
+import { TipoDocumento, TipoComprobante, EstadoPedido, MedioReembolso } from './pedido.model';
 
 const objectIdRegex = /^[0-9a-fA-F]{24}$/;
 const celularPeruRegex = /^9\d{8}$/;
@@ -168,6 +168,35 @@ export const actualizarEstadoPedidoSchema = z.object({
     status: z.enum(Object.values(EstadoPedido) as [string, ...string[]]),
   }),
 });
+
+export const registrarDevolucionSchema = z.object({
+  params: z.object({
+    id: z.string().regex(objectIdRegex, { message: 'ID de pedido no válido' }),
+  }),
+  body: z.object({
+    items: z
+      .array(
+        z.object({
+          indice: z.number().int().min(0),
+          quantity: z.number().int().positive({ message: 'La cantidad debe ser mayor a 0' }),
+          reponerStock: z.boolean(),
+        })
+      )
+      .min(1, { message: 'Selecciona al menos un producto a devolver' })
+      .max(100),
+    motivo: z.string().trim().min(3, { message: 'Indica el motivo de la devolución' }).max(500),
+    reembolso: z
+      .object({
+        monto: z.number().positive({ message: 'El monto del reembolso debe ser mayor a 0' }),
+        medio: z.enum(Object.values(MedioReembolso) as [string, ...string[]]),
+        fecha: z.coerce.date().optional(),
+        referencia: z.string().trim().max(100).optional(),
+      })
+      .optional(),
+  }),
+});
+
+export type RegistrarDevolucionInput = z.infer<typeof registrarDevolucionSchema>['body'];
 
 export const obtenerPedidoPorIdSchema = z.object({
   params: z.object({

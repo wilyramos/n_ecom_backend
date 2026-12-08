@@ -172,13 +172,15 @@ export class InventoryService {
   /**
    * Restablece/Repone stock cuando se cancela o reembolsa un pedido
    */
-  static async reponerStockItems(items: IItemStock[], ctx: IContextoMovimiento = {}): Promise<void> {
+  static async reponerStockItems(
+    items: IItemStock[],
+    ctx: IContextoMovimiento = {},
+    tipo: TipoMovimiento = TipoMovimiento.CANCELACION_ONLINE
+  ): Promise<void> {
     for (const item of items) {
       await this.incrementarStock(item, Math.abs(item.quantity));
     }
-    await this.registrarMovimientos(
-      this.movimientosDeItems(items, TipoMovimiento.CANCELACION_ONLINE, 1, ctx)
-    );
+    await this.registrarMovimientos(this.movimientosDeItems(items, tipo, 1, ctx));
   }
 
   /** $inc atómico sobre la variante y el total del producto (o solo el producto si es simple) */

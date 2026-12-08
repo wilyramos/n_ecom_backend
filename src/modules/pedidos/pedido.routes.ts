@@ -10,6 +10,7 @@ import {
   obtenerPedidoPorIdSchema,
   actualizarEstadoPedidoSchema,
   procesarCargoCulqiSchema,
+  registrarDevolucionSchema,
 } from './pedido.schema';
 
 const router = Router();
@@ -99,6 +100,15 @@ router.patch(
   isAdminOrVendedor,
   validateSchema(actualizarEstadoPedidoSchema),
   pedidoController.actualizarEstadoPedido
+);
+
+// Registrar devolución (parcial o total) y reembolso: "pedidos.devoluciones" (por defecto, solo administradores)
+router.post(
+  '/:id/devoluciones',
+  authenticate,
+  requirePermiso('pedidos.devoluciones'),
+  validateSchema(registrarDevolucionSchema),
+  pedidoController.registrarDevolucion
 );
 
 export default router;

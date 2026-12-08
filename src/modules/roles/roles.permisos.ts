@@ -45,6 +45,11 @@ export const PERMISOS = {
     nombre: 'Exportar pedidos',
     descripcion: 'Descargar pedidos en CSV (incluye datos de clientes).',
   },
+  'pedidos.devoluciones': {
+    grupo: 'Pedidos',
+    nombre: 'Registrar devoluciones',
+    descripcion: 'Devolver productos de un pedido, reponer stock y registrar reembolsos.',
+  },
   'inventario.ver': {
     grupo: 'Inventario',
     nombre: 'Ver inventario',

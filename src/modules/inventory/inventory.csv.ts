@@ -26,6 +26,7 @@ const ETIQUETA_TIPO: Record<TipoMovimiento, string> = {
   [TipoMovimiento.STOCK_INICIAL]: 'Stock inicial',
   [TipoMovimiento.VENTA_ONLINE]: 'Venta online',
   [TipoMovimiento.CANCELACION_ONLINE]: 'Cancelación online',
+  [TipoMovimiento.DEVOLUCION_ONLINE]: 'Devolución online',
   [TipoMovimiento.VENTA_POS]: 'Venta en tienda',
   [TipoMovimiento.DEVOLUCION_POS]: 'Devolución en tienda',
   [TipoMovimiento.COMPRA]: 'Compra',

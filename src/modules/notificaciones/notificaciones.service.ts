@@ -31,6 +31,12 @@ export interface IRespuestaNotificaciones {
     reclamosPendientes: number;
     stockAgotado: number;
     stockBajo: number;
+    /** false si el usuario no tiene "inventario.ver" (los conteos de stock van en 0) */
+    incluyeStock: boolean;
+    /** Fecha del pedido por preparar más antiguo (null si no hay) */
+    pedidoMasAntiguo: Date | null;
+    /** Fecha del reclamo pendiente más antiguo (null si no hay) */
+    reclamoMasAntiguo: Date | null;
   };
 }
 
@@ -55,6 +61,8 @@ export class NotificacionesService {
       reclamos,
       totalReclamos,
       stock,
+      pedidoAntiguo,
+      reclamoAntiguo,
     ] = await Promise.all([
       Pedido.find({ status: EstadoPedido.PROCESSING, createdAt: { $gte: desde } })
         .sort({ createdAt: -1 })
@@ -83,6 +91,8 @@ export class NotificacionesService {
             incluirInactivos: false,
           })
         : Promise.resolve(null),
+      Pedido.findOne({ status: EstadoPedido.PROCESSING }).sort({ createdAt: 1 }).select('createdAt').lean(),
+      Claim.findOne({ 'resolution.estado': 'Pendiente' }).sort({ createdAt: 1 }).select('createdAt').lean(),
     ]);
 
     const items: INotificacion[] = [];
@@ -165,6 +175,9 @@ export class NotificacionesService {
         reclamosPendientes: totalReclamos,
         stockAgotado,
         stockBajo,
+        incluyeStock: verInventario,
+        pedidoMasAntiguo: pedidoAntiguo?.createdAt ?? null,
+        reclamoMasAntiguo: reclamoAntiguo?.createdAt ?? null,
       },
     };
   }

@@ -1,7 +1,7 @@
 // File: backend/src/emails/OrderEmailResend.ts
 
 import { resend } from "../config/resend";
-import { baseEmailTemplate } from "./templates/baseEmailTemplate";
+import { baseEmailTemplate, emailEtiqueta, emailFilaDato, emailMiniatura, emailTarjeta, MARCA } from "./templates/baseEmailTemplate";
 import { IPedido, EstadoPedido } from "../modules/pedidos/pedido.model";
 import User, { IUser } from "../models/User";
 
@@ -50,80 +50,58 @@ export class OrderEmail {
     items = [],
   }: IClientConfirmationParams) {
     try {
+      const soles = (n: number) => `S/ ${n.toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      const unidades = items.reduce((acc, it) => acc + it.quantity, 0);
+
+      // Una fila por producto: imagen, nombre y cantidad, y el importe a la derecha (se lee bien en el celular)
       const itemsHtml = items
         .map(
           (item) => `
             <tr>
-              <td style="padding:15px 0; border-bottom:1px solid #f0f0f0; width: 65px;">
-                <img 
-                  src="${item.imagen || "https://neoshopimportaciones.com/logo.png"}" 
-                  alt="${item.nombre}" 
-                  style="width:55px; height:auto; border-radius:6px; border: 1px solid #f0f0f0; display: block;"
-                />
+              <td width="72" valign="middle" style="padding:14px 0; border-bottom:1px solid ${MARCA.borde};">
+                ${emailMiniatura(item.imagen)}
               </td>
-              <td style="padding:15px 10px; border-bottom:1px solid #f0f0f0; color: #171411;">
-                <div style="font-weight:600; font-size: 14px;">${item.nombre}</div>
+              <td valign="middle" style="padding:14px 12px; border-bottom:1px solid ${MARCA.borde}; font-family:${MARCA.fuente};">
+                <p style="margin:0; font-size:14px; font-weight:600; line-height:1.4; color:${MARCA.negro};">${item.nombre}</p>
+                <p style="margin:3px 0 0; font-size:13px; color:${MARCA.grisTexto};">Cantidad: ${item.quantity}${item.quantity > 1 ? ` · ${soles(item.price)} c/u` : ""}</p>
               </td>
-              <td style="text-align:center; padding:15px 10px; border-bottom:1px solid #f0f0f0; color: #71717a; font-size: 14px;">
-                ${item.quantity}
-              </td>
-              <td style="text-align:right; padding:15px 10px; border-bottom:1px solid #f0f0f0; color: #71717a; font-size: 14px;">
-                S/. ${item.price.toFixed(2)}
-              </td>
-              <td style="text-align:right; padding:15px 0; border-bottom:1px solid #f0f0f0; color: #0a0a0a; font-size: 14px;">
-                <strong>S/. ${(item.price * item.quantity).toFixed(2)}</strong>
+              <td align="right" valign="middle" style="padding:14px 0; border-bottom:1px solid ${MARCA.borde}; font-family:${MARCA.fuente}; font-size:14px; font-weight:600; color:${MARCA.negro}; white-space:nowrap;">
+                ${soles(item.price * item.quantity)}
               </td>
             </tr>`
         )
         .join("");
 
       const emailContent = baseEmailTemplate({
+        eyebrow: `Pedido #${orderId}`,
         title: "¡Gracias por tu compra!",
+        preheader: `Recibimos tu pedido #${orderId} por ${soles(totalPrice)}. Te avisaremos en cada paso.`,
         content: `
-          <div style="color:#171411; line-height:1.6;">
-            <p style="font-size:15px; color: #52525b;">Hola <strong style="color: #0a0a0a;">${name || "cliente"}</strong>,</p>
-            <p style="font-size:15px;">
-              Hemos recibido tu pedido <strong style="color: #0a0a0a;">#${orderId}</strong> con éxito y ya está confirmado en nuestro sistema.
-            </p>
+          <p style="margin:0 0 6px; text-align:center; color:${MARCA.grisTexto};">
+            Hola <strong style="color:${MARCA.negro};">${name || "cliente"}</strong>, tu pedido está confirmado.
+          </p>
+          <p style="margin:0; text-align:center; color:${MARCA.grisTexto};">
+            Te escribiremos cuando esté listo y cuando salga hacia ti.
+          </p>
 
-            <div style="margin-top:20px; padding: 15px; border: 1px solid #f0f0f0; border-radius: 8px; background-color: #fafafa;">
-              <p style="margin:0; font-size:13.5px;">
-                <strong style="color: #71717a; display:block; margin-bottom:2px;">Entrega:</strong> 
-                <span style="color: #171411;">${shippingMethod}</span>
-              </p>
-            </div>
+          ${emailTarjeta(`
+            <p style="margin:0 0 2px; font-size:12px; font-weight:600; letter-spacing:0.8px; text-transform:uppercase; color:${MARCA.grisTexto};">Entrega</p>
+            <p style="margin:0; font-size:15px; font-weight:500; color:${MARCA.negro};">${shippingMethod}</p>
+          `)}
 
-            <h3 style="margin-top:35px; margin-bottom: 15px; font-size:15px; font-weight:600; color: #0a0a0a; border-bottom: 2px solid #0a0a0a; padding-bottom: 8px; display: inline-block;">
-              Resumen de tu pedido
-            </h3>
+          <p style="margin:30px 0 4px; font-size:12px; font-weight:600; letter-spacing:0.8px; text-transform:uppercase; color:${MARCA.grisTexto};">
+            Tu pedido · ${unidades} ${unidades === 1 ? "producto" : "productos"}
+          </p>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+            ${itemsHtml}
+          </table>
 
-            <table style="width:100%; border-collapse:collapse; font-size:13.5px;">
-              <thead>
-                <tr>
-                  <th style="padding-bottom:10px; border-bottom:1px solid #e4e4e7; color:#71717a; text-align:left; font-weight:500;">Img</th>
-                  <th style="padding-bottom:10px; border-bottom:1px solid #e4e4e7; color:#71717a; text-align:left; font-weight:500;">Producto</th>
-                  <th style="padding-bottom:10px; border-bottom:1px solid #e4e4e7; color:#71717a; text-align:center; font-weight:500;">Cant.</th>
-                  <th style="padding-bottom:10px; border-bottom:1px solid #e4e4e7; color:#71717a; text-align:right; font-weight:500;">Precio</th>
-                  <th style="padding-bottom:10px; border-bottom:1px solid #e4e4e7; color:#71717a; text-align:right; font-weight:500;">Subtotal</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${itemsHtml}
-              </tbody>
-            </table>
-
-            <div style="text-align:right; margin-top:20px;">
-              <p style="font-size:17px; margin:0; color: #0a0a0a;">
-                <span style="color: #71717a; font-size: 13.5px; font-weight: normal; margin-right: 8px;">Total:</span> 
-                <strong>S/. ${totalPrice.toFixed(2)}</strong>
-              </p>
-            </div>
-
-            <p style="margin-top:35px; font-size:13px; color:#71717a; text-align: center;">
-              Puedes revisar el avance de tu entrega en cualquier momento desde nuestra sección de seguimiento.
-            </p>
-          </div>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:14px;">
+            ${emailFilaDato("Envío", "Gratis")}
+            ${emailFilaDato("Total", soles(totalPrice), true)}
+          </table>
         `,
+        cta: { texto: "Seguir mi pedido", url: `${MARCA.sitio}/track-order` },
       });
 
       await resend.emails.send({
@@ -342,22 +320,22 @@ export class OrderEmail {
           subject: `Pedido #${orderId} entregado con éxito | NEOSHOP IMPORTACIONES`,
           title: "¡Pedido Entregado!",
           message: "Tu pedido ha sido completado y entregado con éxito. ¡Esperamos que disfrutes de tus productos!",
-          badgeColor: "#0a0a0a",
+          badgeColor: MARCA.verde,
           label: "Entregado",
         },
         [EstadoPedido.CANCELED]: {
           subject: `Pedido #${orderId} cancelado | NEOSHOP IMPORTACIONES`,
           title: "Pedido Cancelado",
           message: "Te informamos que tu pedido ha sido cancelado. Si tienes alguna duda sobre el motivo o reembolso, por favor contáctanos.",
-          badgeColor: "#71717a",
+          badgeColor: MARCA.rojo,
           label: "Cancelado",
         },
         [EstadoPedido.PAID_BUT_OUT_OF_STOCK]: {
           subject: `Novedad sobre tu Pedido #${orderId} | NEOSHOP IMPORTACIONES`,
           title: "Incidencia con el inventario",
           message: "Tu pago fue procesado con éxito, pero uno o más artículos no cuentan con stock disponible en este momento. Nuestro equipo de soporte se pondrá en contacto contigo a la brevedad.",
-          badgeColor: "#71717a",
-          label: "Sin Stock Temporal",
+          badgeColor: MARCA.ambar,
+          label: "Sin stock temporal",
         },
       };
 
@@ -366,29 +344,56 @@ export class OrderEmail {
         return { success: false, message: "Estado sin plantilla configurada" };
       }
 
+      // Progreso del pedido (no aplica a cancelado / sin stock)
+      const pasos = [
+        { estado: EstadoPedido.PROCESSING, texto: "Confirmado" },
+        { estado: EstadoPedido.SHIPPED, texto: deliveryMethod === "pickup" ? "Listo" : "Enviado" },
+        { estado: EstadoPedido.DELIVERED, texto: "Entregado" },
+      ];
+      const indiceActual = pasos.findIndex((p) => p.estado === newStatus);
+      const progresoHtml =
+        indiceActual < 0
+          ? ""
+          : `
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 6px;">
+            <tr>
+              ${pasos
+                .map((p, i) => {
+                  const hecho = i <= indiceActual;
+                  return `
+                <td width="33%" align="center" valign="top" style="font-family:${MARCA.fuente};">
+                  <div style="height:4px; border-radius:4px; margin:0 3px 10px; background-color:${hecho ? MARCA.negro : MARCA.borde};"></div>
+                  <span style="font-size:12px; font-weight:${i === indiceActual ? "700" : "500"}; color:${hecho ? MARCA.negro : MARCA.gris};">${p.texto}</span>
+                </td>`;
+                })
+                .join("")}
+            </tr>
+          </table>`;
+
       const emailContent = baseEmailTemplate({
+        eyebrow: `Pedido #${orderId}`,
         title: currentStatusInfo.title,
+        preheader: currentStatusInfo.message,
         content: `
-          <div style="color:#171411; line-height:1.6;">
-            <p style="font-size:15px; color: #52525b;">Hola <strong style="color: #0a0a0a;">${name || "cliente"}</strong>,</p>
-            <p style="font-size:15px;">
-              Hay una actualización sobre tu pedido <strong style="color: #0a0a0a;">#${orderId}</strong>:
-            </p>
+          <p style="margin:0; text-align:center; color:${MARCA.grisTexto};">
+            Hola <strong style="color:${MARCA.negro};">${name || "cliente"}</strong>, hay novedades sobre tu pedido.
+          </p>
 
-            <div style="margin:25px 0; padding:18px; border: 1px solid #f0f0f0; border-radius:8px; border-left: 4px solid ${currentStatusInfo.badgeColor};">
-              <span style="display:inline-block; padding:4px 10px; font-size:11px; font-weight:bold; letter-spacing: 0.5px; text-transform:uppercase; color:#ffffff; background-color:${currentStatusInfo.badgeColor}; border-radius:4px; margin-bottom:10px;">
-                ${currentStatusInfo.label}
-              </span>
-              <p style="margin:0; font-size:14px; color:#171411;">
-                ${currentStatusInfo.message}
-              </p>
-            </div>
+          ${progresoHtml}
 
-            <p style="margin-top:25px; font-size:13.5px; color:#71717a;">
-              Puedes consultar el avance de tu orden en cualquier momento ingresando con tu correo y ver en la seccion de mis pedidos.
-            </p>
-          </div>
+          ${emailTarjeta(
+            `
+            <p style="margin:0 0 10px;">${emailEtiqueta(currentStatusInfo.label, currentStatusInfo.badgeColor)}</p>
+            <p style="margin:0; font-size:15px; color:${MARCA.carbon};">${currentStatusInfo.message}</p>
+          `,
+            { acento: currentStatusInfo.badgeColor }
+          )}
+
+          <p style="margin:0; text-align:center; font-size:13px; color:${MARCA.grisTexto};">
+            También puedes verlo en tu cuenta, en la sección "Mis pedidos".
+          </p>
         `,
+        cta: { texto: "Ver mi pedido", url: `${MARCA.sitio}/track-order` },
       });
 
       await resend.emails.send({

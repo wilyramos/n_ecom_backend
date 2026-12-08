@@ -105,6 +105,18 @@ export class CulqiStrategy implements IPaymentStrategy {
       // 1. MANEJO DE REEMBOLSOS
       // =======================================================================
       if (eventType === 'refund.creation.succeeded') {
+        // Si el reembolso corresponde a una devolución registrada en el panel (puede ser parcial),
+        // no se cancela el pedido: el stock y el estado del pago ya los manejó la devolución.
+        if ((pedido.devoluciones?.length ?? 0) > 0) {
+          pedido.payment.gatewayData = {
+            ...(pedido.payment.gatewayData || {}),
+            refund_id: data.id,
+            refund_data: data,
+          };
+          await pedido.save();
+          console.log(`ℹ️ [Culqi Webhook] Reembolso de #${pedido.orderNumber} asociado a una devolución del panel; no se cancela.`);
+          return true;
+        }
         if (pedido.status !== EstadoPedido.CANCELED) {
           console.log(`🔄 [Culqi Webhook] Procesando reembolso para pedido #${pedido.orderNumber}`);
           await this.pedidoService.actualizarEstadoPedido(pedido._id.toString(), EstadoPedido.CANCELED);
